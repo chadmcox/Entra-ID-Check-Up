@@ -1,0 +1,6 @@
+# Run output names people and weaknesses. Never commit it.
+assessment-run*/
+*-run/
+results*.csv
+report.html
+tenant.txt
