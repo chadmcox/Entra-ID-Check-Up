@@ -26,11 +26,15 @@ function Get-EntraIDCheck {
     <#
     .SYNOPSIS
         Lists checks. Reads local files only; no sign-in.
+    .NOTES
+        Graph scopes: none. Entra role: none.
     .EXAMPLE
         Get-EntraIDCheck | Where-Object Object -eq "agent-identities"
     #>
     [CmdletBinding()]
     param()
+
+    $ErrorActionPreference = "Stop"
 
     $folder = @{}
     Get-ChildItem -Path (Join-Path $script:moduleRoot "Checks") -Filter "*.ps1" -Recurse |
@@ -39,5 +43,5 @@ function Get-EntraIDCheck {
         Select-Object Id, Severity, Category, Title,
             @{ n = "Object";    e = { $folder[$_.Id] } },
             @{ n = "Automated"; e = { $folder.ContainsKey($_.Id) } },
-            Recommendation
+            Description, Action, Reference, Baselines, Scopes, Clouds
 }

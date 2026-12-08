@@ -33,7 +33,7 @@ function Invoke-EntraIDCheckup {
         The output names accounts and weaknesses. Keep it out of source control.
     .NOTES
         Module: Microsoft.Graph.Authentication
-        Graph scopes: read-only; see $scopes below. All are requested even for a single check.
+        Graph scopes: read-only, and only those the selected checks need (Scopes column of catalog.csv).
         Entra role: Global Reader covers most reads. Not verified for every call.
         Uses the Graph beta endpoint, which Microsoft doesn't support for production use.
         Resume: run the same command with the same -RunPath. Delete the data folder when finished.
@@ -41,6 +41,8 @@ function Invoke-EntraIDCheckup {
         Invoke-EntraIDCheckup -Environment Global -RunPath C:\Temp\Checkup
     .EXAMPLE
         Invoke-EntraIDCheckup -Environment USGov -Object cross-tenant-access
+    .EXAMPLE
+        Invoke-EntraIDCheckup -Environment Global -SkipIdentityProtection -SkipAgentIdentity
     #>
     [CmdletBinding()]
     param(
@@ -56,23 +58,45 @@ function Invoke-EntraIDCheckup {
         [string]$TenantId,
         # -ClientId alone: your own app registration. With -CertificateThumbprint: unattended app-only run.
         [string]$ClientId,
-        [string]$CertificateThumbprint
+        [string]$CertificateThumbprint,
+        # Optional parts: each needs extra licensing, consent or both.
+        [switch]$SkipSignInData,           # sign-in, audit and registration reports (Entra ID P1)
+        [switch]$SkipIdentityProtection,   # risk data (Entra ID P2 or Workload ID)
+        [switch]$SkipGovernance,           # access reviews, recommendations, Secure Score
+        [switch]$SkipAgentIdentity         # agent identities and blueprints
     )
 
     $ErrorActionPreference = "Stop"
 
-    $scopes = "Policy.Read.All", "Directory.Read.All", "User.Read.All", "Group.Read.All", "GroupMember.Read.All",
-        "Application.Read.All", "RoleManagement.Read.Directory", "RoleManagementPolicy.Read.Directory", "AuditLog.Read.All",
-        "Reports.Read.All", "IdentityRiskyUser.Read.All", "IdentityRiskEvent.Read.All", "IdentityRiskyServicePrincipal.Read.All",
-        "AccessReview.Read.All", "DirectoryRecommendations.Read.All", "SecurityEvents.Read.All", "Domain.Read.All",
-        "OnPremDirectorySynchronization.Read.All", "MultiTenantOrganization.ReadBasic.All", "IdentityProvider.Read.All",
-        "AgentIdentity.Read.All", "AgentIdentityBlueprint.Read.All", "AgentIdentityBlueprintPrincipal.Read.All"
+    $script:skippedScope = @(
+        if ($SkipSignInData) { "AuditLog.Read.All", "Reports.Read.All" }
+        if ($SkipIdentityProtection) { "IdentityRiskyUser.Read.All", "IdentityRiskEvent.Read.All", "IdentityRiskyServicePrincipal.Read.All" }
+        if ($SkipGovernance) { "AccessReview.Read.All", "DirectoryRecommendations.Read.All", "SecurityEvents.Read.All" }
+        if ($SkipAgentIdentity) { "AgentIdentity.Read.All", "AgentIdentityBlueprint.Read.All", "AgentIdentityBlueprintPrincipal.Read.All" }
+    )
+
+    # Choose the checks first, so sign-in asks only for what they need.
+    $root = Join-Path $script:moduleRoot "Checks"
+    # One file per check. -Object limits the run to one or more folders under Checks.
+    $folders = if ($Object) { $Object | ForEach-Object { Join-Path $root $_ } } else { $root }
+    $files = @(Get-ChildItem -Path $folders -Filter "*.ps1" -Recurse)
+    $selected = @($files | ForEach-Object { $_.BaseName })
+    $catalog = @(Import-Csv -Path (Join-Path $script:moduleRoot "catalog.csv") |
+        Where-Object { (-not $CheckId -or $_.Id -in $CheckId) -and (-not $Object -or $_.Id -in $selected) })
+    if (-not $catalog) { throw "No check matches -CheckId or -Object." }
+
     $Environment = Select-Cloud   # an invalid answer fails the ValidateSet and stops here
     $connect = @{ Environment = $Environment; NoWelcome = $true }
     if ($TenantId) { $connect.TenantId = $TenantId }
     if ($ClientId) { $connect.ClientId = $ClientId }
     if ($CertificateThumbprint) { $connect.CertificateThumbprint = $CertificateThumbprint }
-    else { $connect.Scopes = $scopes }
+    else {
+        $connect.Scopes = @("Organization.Read.All") + @($catalog | ForEach-Object {
+            $needed = @($_.Scopes -split " " | Where-Object { $_ })
+            # A check that any switch skips asks for nothing.
+            if (-not ($needed | Where-Object { $_ -in $script:skippedScope }) -and (-not $_.Clouds -or $_.Clouds -eq $Environment)) { $needed }
+        }) | Sort-Object -Unique
+    }
     Connect-MgGraph @connect
     $graph = (Get-MgEnvironment -Name $Environment).GraphEndpoint
 
@@ -92,22 +116,19 @@ function Invoke-EntraIDCheckup {
     # Fresh state for every run: the module stays loaded between runs.
     $script:base = "$graph/beta"
     $script:cache = @{}
+    $script:failure = @{}
+    $script:graphSp = $null
+    $script:graphAssigned = $null
     $script:checks = @{}
-    $root = Join-Path $script:moduleRoot "Checks"
-    # One file per check. -Object limits the run to one or more folders under Checks.
-    $folders = if ($Object) { $Object | ForEach-Object { Join-Path $root $_ } } else { $root }
-    $files = @(Get-ChildItem -Path $folders -Filter "*.ps1" -Recurse)
     $files | ForEach-Object { . $_.FullName }
-    $selected = @($files | ForEach-Object { $_.BaseName })
 
-    $results = @(Import-Csv -Path (Join-Path $script:moduleRoot "catalog.csv") |
-        Where-Object { (-not $CheckId -or $_.Id -in $CheckId) -and (-not $Object -or $_.Id -in $selected) } | Invoke-Check)
+    $results = @($catalog | Invoke-Check)
 
     $results | Export-Csv -Path (Join-Path $RunPath "results.csv") -NoTypeInformation -Encoding UTF8 -WarningAction SilentlyContinue   # switch is needed on 5.1, warns on 7.7
     $json = (ConvertTo-Json -InputObject $results -Depth 5 -Compress).Replace("<", "\u003c")
     (Get-Content -Path (Join-Path $script:moduleRoot "report-template.html") -Raw).Replace("__DATA__", $json).Replace("__RUNDATE__", (Get-Date -Format "yyyy-MM-dd HH:mm")) |
         Set-Content -Path (Join-Path $RunPath "report.html") -Encoding UTF8
-    if ($oneOff) { Remove-Item -Path $dataPath -Recurse -Force; $results | Format-List Id, Severity, Title, Status, Evidence, Recommendation }
+    if ($oneOff) { Remove-Item -Path $dataPath -Recurse -Force; $results | Format-List Id, Severity, Title, Status, Evidence, Action, Reference }
     else { $results | Group-Object Status -NoElement | Sort-Object Name }
     Write-Host "Report: $(Join-Path $RunPath 'report.html')"
 }

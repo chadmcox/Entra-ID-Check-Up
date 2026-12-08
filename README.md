@@ -2,7 +2,7 @@
 
 Read-only security and operational checkup for Microsoft Entra ID, as a PowerShell module.
 
-**Status:** draft 0.1.0 (Tue Dec 8, 2026). Tested with fake Graph data on PowerShell 7 and Windows PowerShell 5.1. **Not yet run against a tenant.** Not published to the PowerShell Gallery.
+**Status:** draft 0.1.0 (Tue Dec 8, 2026). Tested with fake Graph data on PowerShell 7 and Windows PowerShell 5.1, and all 134 reference links opened. **Not yet run against a tenant.** Not published to the PowerShell Gallery.
 
 ## Run
 
@@ -28,12 +28,17 @@ The run folder holds tenant data. Protect it and delete it when finished.
 | `XTAP` | Cross-tenant access |
 | `GAP` | Authentication, Conditional Access, privileged access, applications, devices and tenant settings |
 
+## Each finding
+
+Every item has a plain title, why it matters, the action to take and a Microsoft Learn link. Baseline IDs (CISA SCuBA, CIS, DISA STIG, NIST 800-53) come from this project's own mapping and haven't been checked one by one.
+
 ## Requirements
 
 | Item | Detail |
 | --- | --- |
 | Module | [Microsoft.Graph.Authentication](https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands) |
-| Permissions | Read-only delegated Graph scopes, listed in `Public/Invoke-EntraIDCheckup.ps1`. All are requested, even for one check |
+| Permissions | Read-only delegated Graph scopes. Sign-in asks only for what the selected checks need (`Scopes` column in `catalog.csv`) |
+| Optional parts | `-SkipSignInData`, `-SkipIdentityProtection`, `-SkipGovernance`, `-SkipAgentIdentity` leave out checks and their permissions |
 | Role | [Global Reader](https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader) covers most reads. Not verified for every call |
 | Licensing | Some data needs Entra ID P1 or P2, ID Governance, or agent identity features |
 | Clouds | Global (includes GCC), USGov (GCC High), USGovDoD. Only Global parameter handling has been tested |
@@ -53,7 +58,7 @@ The run folder holds tenant data. Protect it and delete it when finished.
 | `EntraIDCheckup/Public` | `Invoke-EntraIDCheckup`, `Get-EntraIDCheck` |
 | `EntraIDCheckup/Private` | Graph access, resume and helper functions |
 | `EntraIDCheckup/Checks/<object>` | One file per check |
-| `EntraIDCheckup/catalog.csv` | ID, severity, title, recommendation |
+| `EntraIDCheckup/catalog.csv` | ID, severity, title, description, action, Microsoft Learn reference, baselines, Graph scopes |
 | `tests/Test-MockRun.ps1` | Run in a new session; uses fake Graph data and no sign-in |
 
 ## Related

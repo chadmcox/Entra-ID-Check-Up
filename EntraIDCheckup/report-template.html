@@ -20,7 +20,7 @@ details summary{cursor:pointer}details p{margin:6px 0;word-break:break-word}
 <div class="mute">Run __RUNDATE__. Sensitive: names accounts and weaknesses. Pass means the tested setting matched; it is not a compliance attestation.</div>
 <div class="tiles" id="tiles"></div>
 <div class="bar"><input id="q" placeholder="Search" aria-label="Search"><select id="sev" aria-label="Severity"></select><select id="cat" aria-label="Category"></select><span class="mute" id="n"></span></div>
-<table><thead><tr><th>Status</th><th>Severity</th><th>ID</th><th>Check (select for evidence)</th><th>Category</th></tr></thead><tbody id="rows"></tbody></table>
+<table><thead><tr><th>Status</th><th>Severity</th><th>ID</th><th>Check (select for detail)</th><th>Category</th></tr></thead><tbody id="rows"></tbody></table>
 <script>
 const data=[].concat(__DATA__),statuses=["Fail","Error","Review","Manual","Skipped","Pass"],sevs=["Critical","High","Medium","Low","Info"];
 let status="";
@@ -31,10 +31,12 @@ fill($("sev"),"All severities",sevs);fill($("cat"),"All categories",[...new Set(
 statuses.forEach(s=>{const b=el("button",null,"tile");b.append(el("b",data.filter(r=>r.Status===s).length,s),el("span",s));
  b.onclick=()=>{status=status===s?"":s;[...$("tiles").children].forEach(c=>c.classList.toggle("on",c===b&&status===s));draw()};$("tiles").append(b)});
 function draw(){const q=$("q").value.toLowerCase(),sv=$("sev").value,ct=$("cat").value;
- const list=data.filter(r=>(!status||r.Status===status)&&(!sv||r.Severity===sv)&&(!ct||r.Category===ct)&&(!q||[r.Id,r.Title,r.Evidence].join(" ").toLowerCase().includes(q)))
+ const list=data.filter(r=>(!status||r.Status===status)&&(!sv||r.Severity===sv)&&(!ct||r.Category===ct)&&(!q||[r.Id,r.Title,r.Description,r.Evidence].join(" ").toLowerCase().includes(q)))
  .sort((a,b)=>statuses.indexOf(a.Status)-statuses.indexOf(b.Status)||sevs.indexOf(a.Severity)-sevs.indexOf(b.Severity));
  $("n").textContent=list.length+" of "+data.length;
- $("rows").replaceChildren(...list.map(r=>{const tr=el("tr"),d=el("details");d.append(el("summary",r.Title),el("p","Evidence: "+(r.Evidence||"")),el("p","Recommendation: "+(r.Recommendation||"")));
+ $("rows").replaceChildren(...list.map(r=>{const tr=el("tr"),d=el("details");d.append(el("summary",r.Title),el("p",r.Description||""),el("p","Evidence: "+(r.Evidence||"")),el("p","Action: "+(r.Action||"")));
+  if(r.Baselines)d.append(el("p","Baselines: "+r.Baselines,"mute"));
+  if(/^https:\/\/learn\.microsoft\.com\//.test(r.Reference||"")){const a=el("a","Microsoft Learn");a.href=r.Reference;a.target="_blank";a.rel="noreferrer";const p=el("p");p.append(a);d.append(p)}
   const td=el("td");td.append(d);tr.append(el("td",r.Status,"s "+r.Status),el("td",r.Severity),el("td",r.Id),td,el("td",r.Category));return tr}))}
 ["q","sev","cat"].forEach(i=>$(i).addEventListener("input",draw));draw();
 </script></body></html>

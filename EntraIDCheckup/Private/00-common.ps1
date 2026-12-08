@@ -1,7 +1,32 @@
+<#PSScriptInfo
+.VERSION 2026.12
+.GUID b19b8cc0-1b6a-4a7c-8dce-3d3cd94a3efd
+.AUTHOR Chad Cox
+    https://blogs.technet.microsoft.com/chadcox/
+    https://github.com/chadmcox
+.COMPANYNAME
+.COPYRIGHT This Sample Code is provided for the purpose of illustration only and is not
+intended to be used in a production environment.  THIS SAMPLE CODE AND ANY
+RELATED INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER
+EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE.  We grant You a
+nonexclusive, royalty-free right to use and modify the Sample Code and to
+reproduce and distribute the object code form of the Sample Code, provided
+that You agree: (i) to not use Our name, logo, or trademarks to market Your
+software product in which the Sample Code is embedded; (ii) to include a valid
+copyright notice on Your software product in which the Sample Code is embedded;
+and (iii) to indemnify, hold harmless, and defend Us and Our suppliers from and
+against any claims or lawsuits, including attorneys` fees, that arise or result
+from the use or distribution of the Sample Code..
+.description
+Cached, paged Graph reads and result helpers.
+url: Microsoft Graph permissions reference - https://learn.microsoft.com/graph/permissions-reference
+#>
 # Data access (cached, paged) and result helpers.
 # Relative to the cloud chosen at Connect-MgGraph -Environment. Never put a host name here.
-$script:base = "beta"
+$script:base = $null      # "<GraphEndpoint>/beta", set after the cloud is chosen
 $script:cache = @{}
+$script:failure = @{}
 
 function Invoke-GraphPage {
     param([string]$Uri)
@@ -101,25 +126,28 @@ $script:sources = @{
 
 function Get-Data {
     param([string]$Name)
+    if ($script:failure.ContainsKey($Name)) { throw $script:failure[$Name] }
     if (-not $script:cache.ContainsKey($Name)) {
         try {
             Save-Dataset -Name $Name
-            $script:cache[$Name] = @{ Items = @(Get-ChildItem -Path (Join-Path $dataPath $Name) -Filter "*.json" | Sort-Object Name | ForEach-Object {
+            $script:cache[$Name] = @(Get-ChildItem -Path (Join-Path $dataPath $Name) -Filter "*.json" | Sort-Object Name | ForEach-Object {
                 $page = Get-Content -Path $_.FullName -Raw | ConvertFrom-Json
                 if ($page.PSObject.Properties.Name -contains "value") { $page.value } else { $page }
-            }) }
+            })
         }
-        catch { $script:cache[$Name] = @{ Failure = $_.Exception.Message } }
+        catch { $script:failure[$Name] = $_.Exception.Message; throw }
     }
-    if ($script:cache[$Name].Failure) { throw $script:cache[$Name].Failure }
     # These always hold something in a real tenant. Empty means we cannot judge, so never Pass.
-    if ($Name -in "org", "authz", "methods", "domains", "skus", "users", "usersbasic", "registration", "assignments", "pim" -and -not $script:cache[$Name].Items.Count) {
+    if ($Name -in "org", "authz", "methods", "domains", "skus", "users", "usersbasic", "registration", "assignments", "pim" -and -not $script:cache[$Name].Count) {
         throw "Dataset '$Name' returned no data. Check permissions and licensing."
     }
-    $script:cache[$Name].Items
+    $script:cache[$Name]
 }
 
-function New-Result { param($Status, $Evidence) @{ Status = $Status; Evidence = $Evidence } }
+function New-Result {
+    param($Status, $Evidence)
+    $Status | Select-Object @{ n = "Status"; e = { $_ } }, @{ n = "Evidence"; e = { $Evidence } }
+}
 function Test-Pass { param([bool]$Condition, $Evidence) New-Result $(if ($Condition) { "Pass" } else { "Fail" }) $Evidence }
 function Format-Item {
     param([object[]]$Item)
