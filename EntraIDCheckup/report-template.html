@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Entra ID Checkup</title>
+<style>
+:root{--bg:#fff;--fg:#1b1b1b;--mute:#666;--line:#ddd;--card:#f6f6f7}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--mute:#aaa;--line:#383838;--card:#222}}
+body{font:14px "Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--fg);margin:24px}
+h1{margin:0}.mute{color:var(--mute)}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 18px;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.tile b{display:block;font-size:26px}.tile.on{outline:2px solid #3b82f6}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+input,select{font:inherit;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.s{font-weight:600;white-space:nowrap}.Fail{color:#d13438}.Error{color:#c26100}.Review{color:#9a7500}.Pass{color:#107c10}
+details summary{cursor:pointer}details p{margin:6px 0;word-break:break-word}
+</style></head><body>
+<h1>Entra ID Checkup</h1>
+<div class="mute">Run __RUNDATE__. Sensitive: names accounts and weaknesses. Pass means the tested setting matched; it is not a compliance attestation.</div>
+<div class="tiles" id="tiles"></div>
+<div class="bar"><input id="q" placeholder="Search" aria-label="Search"><select id="sev" aria-label="Severity"></select><select id="cat" aria-label="Category"></select><span class="mute" id="n"></span></div>
+<table><thead><tr><th>Status</th><th>Severity</th><th>ID</th><th>Check (select for detail)</th><th>Category</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const data=[].concat(__DATA__),statuses=["Fail","Error","Review","Manual","Skipped","Pass"],sevs=["Critical","High","Medium","Low","Info"];
+let status="";
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+function fill(sel,label,values){sel.append(new Option(label,""));values.forEach(v=>sel.append(new Option(v,v)))}
+fill($("sev"),"All severities",sevs);fill($("cat"),"All categories",[...new Set(data.map(r=>r.Category))].sort());
+statuses.forEach(s=>{const b=el("button",null,"tile");b.append(el("b",data.filter(r=>r.Status===s).length,s),el("span",s));
+ b.onclick=()=>{status=status===s?"":s;[...$("tiles").children].forEach(c=>c.classList.toggle("on",c===b&&status===s));draw()};$("tiles").append(b)});
+function draw(){const q=$("q").value.toLowerCase(),sv=$("sev").value,ct=$("cat").value;
+ const list=data.filter(r=>(!status||r.Status===status)&&(!sv||r.Severity===sv)&&(!ct||r.Category===ct)&&(!q||[r.Id,r.Title,r.Description,r.Evidence].join(" ").toLowerCase().includes(q)))
+ .sort((a,b)=>statuses.indexOf(a.Status)-statuses.indexOf(b.Status)||sevs.indexOf(a.Severity)-sevs.indexOf(b.Severity));
+ $("n").textContent=list.length+" of "+data.length;
+ $("rows").replaceChildren(...list.map(r=>{const tr=el("tr"),d=el("details");d.append(el("summary",r.Title),el("p",r.Description||""),el("p","Evidence: "+(r.Evidence||"")),el("p","Action: "+(r.Action||"")));
+  if(r.Baselines)d.append(el("p","Baselines: "+r.Baselines,"mute"));
+  if(/^https:\/\/learn\.microsoft\.com\//.test(r.Reference||"")){const a=el("a","Microsoft Learn");a.href=r.Reference;a.target="_blank";a.rel="noreferrer";const p=el("p");p.append(a);d.append(p)}
+  const td=el("td");td.append(d);tr.append(el("td",r.Status,"s "+r.Status),el("td",r.Severity),el("td",r.Id),td,el("td",r.Category));return tr}))}
+["q","sev","cat"].forEach(i=>$(i).addEventListener("input",draw));draw();
+</script></body></html>
