@@ -1,4 +1,178 @@
 Id,Severity,Category,Title,Recommendation
+EID-001,Critical,Authentication,Privileged roles require phishing-resistant MFA,Require the phishing-resistant authentication strength for all privileged roles on all resources.
+EID-004,High,Authentication,All users are registered for MFA,"Run a registration campaign and report gaps by user, excluding service and emergency accounts."
+EID-006,High,Applications and consent,User consent to applications is restricted,"Disable user consent, or allow only verified publishers and low-risk permissions."
+EID-007,Medium,Applications and consent,Only administrators can register applications,Set user app registration to No and delegate Application Developer where needed.
+EID-008,Medium,Privileged access,Only approved users can create security groups,Restrict security group creation.
+EID-009,High,Authentication,MFA is required to register or join devices,Require MFA or an authentication strength on the register-or-join-devices user action.
+EID-010,Critical,Privileged access,Guests hold no directory roles,Remove the role or replace with a governed internal account.
+EID-011,High,Privileged access,Global Administrator count is within the approved maximum,Reduce to fewer than five and move work to narrower roles.
+EID-012,High,Privileged access,At least two Global Administrators exist,"Maintain two or more, including emergency access accounts."
+EID-013,Critical,Applications and consent,Service principals do not hold unapproved directory roles,"Remove the role or document owner, need and credential protection."
+EID-014,High,Hybrid identity,Password hash synchronization is healthy,Enable password hash sync and monitor its last run.
+EID-015,Critical,Authentication,Highly privileged administrators are registered for strong MFA,"Register FIDO2, passkey, Windows Hello for Business or certificate authentication."
+EID-016,High,Account lifecycle,Privileged accounts with no recent sign-in are disabled,Remove roles and disable accounts that are not needed; exempt emergency accounts.
+EID-018,Medium,Applications and consent,Applications have accountable owners,Assign at least two owners and record purpose.
+EID-020,Medium,Workload credentials,Legacy service principals are migrated or removed,"Migrate to app registrations or managed identities, then remove."
+EID-023,Medium,Workload credentials,Application credentials are not expired or expiring,Rotate before expiry and remove old credentials; prefer managed identity or federation.
+EID-024,Medium,Hybrid identity,Only required objects are synchronized to Entra ID,Apply OU or attribute filtering and exclude privileged AD accounts.
+EID-025,Medium,Account lifecycle,Stale synchronized users are disabled at the source,Disable in Active Directory through the leaver process.
+EID-026,Medium,Account lifecycle,Stale cloud-only users are disabled,"Disable, then delete after the retention period."
+EID-028,Low,Directory hygiene,Empty cloud security groups are removed,"Confirm no policy or app uses them, then delete."
+EID-029,Low,Directory hygiene,Empty synchronized groups are removed at the source,Delete in Active Directory.
+EID-030,Low,Directory hygiene,Microsoft 365 groups have an expiration policy,Enable expiration for all Microsoft 365 groups with a notification mailbox.
+EID-031,Low,Directory hygiene,Cloud groups have owners,Assign two owners.
+EID-032,Medium,Applications and consent,Applications assigned to all users are intentional,Confirm need and narrow assignment.
+EID-036,Low,External identities,Unaccepted guest invitations are removed,Remove invitations older than the threshold.
+EID-037,Medium,External identities,Personal Microsoft accounts that mimic work accounts are removed,Confirm with the user and replace with a governed identity.
+EID-038,Low,Devices,Stale device objects are removed,"Disable, wait, then delete under a documented process."
+EID-039,Info,Licensing readiness,Licenses are assigned through groups,Assign licenses through groups.
+EID-040,High,Applications and consent,Tenant-wide delegated consents are reviewed,"Review need, publisher and permissions; revoke unused grants."
+EID-041,Medium,Applications and consent,Apps consented by a single user are reviewed,Investigate and revoke if unapproved.
+EID-043,Critical,Applications and consent,High-risk delegated permissions are justified,Remove or replace with least privilege.
+EID-044,High,Passwords,Password protection is enforced for on-premises AD,Deploy the agents and set mode to Enforced.
+EID-046,Medium,Passwords,A custom banned password list is in use,"Add company, product and site names."
+EID-047,Medium,External identities,Inactive guests are removed,Disable then remove after sponsor review.
+EID-048,High,Applications and consent,Administrator accounts have no personal app consents,Revoke and use separate non-admin accounts for apps.
+EID-049,Low,Monitoring,Applications with high sign-in failure rates are investigated,Triage error codes with the owner.
+EID-050,Medium,Identity risk,Open risk detections are triaged,Investigate and close every open risk detection.
+EID-052,Critical,Identity risk,Users with leaked credentials are remediated,"Revoke sessions, reset the password and enforce phishing-resistant MFA."
+EID-056,Info,External identities,Guest one-time passcode setting matches policy,Decide per external identity policy; do not fail by default.
+EID-057,Low,Licensing readiness,Enabled users have a usage location,Set usage location from the HR source.
+EID-060,Medium,Devices,Noncompliant devices are remediated,Remediate or block through compliance policy and Conditional Access.
+EID-061,Medium,Privileged access,Privileged role activation has at least two approvers,Configure two or more approvers.
+EID-062,Medium,Privileged access,Eligible assignments per role are limited,Review and reduce.
+EID-063,Critical,Privileged access,Highly privileged roles have no standing assignments,Convert to eligible assignments in PIM.
+EID-064,Medium,Monitoring,Role activation sends notifications,"Enable activation alerts, at minimum for Global Administrator."
+EID-065,High,Privileged access,Role activation requires MFA or authentication context,Require an authentication context tied to phishing-resistant strength.
+EID-066,High,Privileged access,Critical role activation requires approval,"Require approval, at minimum for Global Administrator and Privileged Role Administrator."
+EID-067,Medium,Monitoring,PIM security alerts are configured,Review and enable alerts; route to the SOC.
+EID-068,Medium,Privileged access,Role activation duration is limited,Set shorter limits for critical roles.
+EID-070,Low,Hybrid identity,Password change time is synchronized,Verify password hash sync and attribute flow.
+EID-071,High,Devices,Devices run supported operating systems,Upgrade or block.
+EID-072,Medium,Applications and consent,Unused applications are disabled,"Confirm with owner, disable, then delete."
+EID-073,Medium,Passwords,Cloud passwords do not expire,Set passwords to never expire where MFA is enforced. DoD profiles may require 180 days.
+EID-074,Low,Directory hygiene,Claims mapping policies are in use,"Confirm assignment, then remove unused policies."
+EID-075,Low,Directory hygiene,Home realm discovery policies are in use,"Confirm assignment, then remove unused policies."
+EID-076,High,Privileged access,Privileged Identity Management is in use,Onboard directory roles to PIM.
+EID-077,Critical,Legacy protocols,Legacy authentication is blocked for all users,Block Exchange ActiveSync and other clients for all users and resources.
+EID-079,High,Admin account separation,Administrator accounts have no mailbox,Use cloud-only admin accounts without Exchange.
+EID-081,High,Monitoring,Role membership changes are reviewed,Match each change to an approval and alert on new ones.
+EID-082,Critical,Authentication,Emergency access accounts use phishing-resistant MFA,Register passkeys or certificate authentication on two cloud-only emergency accounts.
+EID-083,High,Access governance,Emergency access accounts are tested and monitored,Test at least every 90 days and alert on every sign-in.
+EID-084,High,Hybrid identity,Password hash sync ran in the last 24 hours,Check the sync server and agent health.
+EID-085,Low,Licensing readiness,Group-based licensing has no errors,Resolve conflicts or capacity.
+EID-086,High,Monitoring,Recent tenant-wide consents are verified,Confirm each against a change record.
+EID-087,Medium,Monitoring,Recent user consents are reviewed,Investigate unfamiliar apps.
+EID-088,High,Workload credentials,Applications use certificates or federation instead of secrets,"Move to managed identity, federated credentials or certificates."
+EID-089,Critical,Workload credentials,Microsoft first-party principals have no added credentials,Investigate as possible compromise and remove.
+EID-090,Low,Account lifecycle,Users that stopped synchronizing are reviewed,Confirm intent; disable or delete.
+EID-091,Low,Authentication,Users are registered for password reset,Use combined registration and report gaps by user.
+EID-092,Low,Authentication,Self-service password reset is enabled for users,Enable for the intended population.
+EID-093,Low,Directory hygiene,Directory read permission for members stays at default,Restore the default unless a documented need exists.
+EID-094,Medium,Directory hygiene,Dynamic group processing is active,Resume or delete.
+EID-096,High,Hybrid identity,Directory sync ran in the last 24 hours,"Check the sync server, service and app authentication."
+EID-097,Low,Directory hygiene,All custom domains are verified,Verify or remove them.
+EID-098,Critical,Hybrid identity,Entra Connect Sync is on a supported hardened version,"Upgrade to 2.6.84.0 or later and configure application-based authentication before April 7, 2027."
+EID-099,Low,Authentication,Windows Hello PIN reset is enabled,Enable the PIN reset service.
+EID-100,High,Privileged access,Domain Services administrators are limited,Reduce membership.
+EID-101,High,Admin account separation,Global Administrators are not Domain Services administrators,Use separate accounts.
+EID-102,Medium,Hybrid identity,Hybrid health monitoring is in place,Deploy health agents and alert owners.
+EID-103,Info,Licensing readiness,License readiness: Conditional Access,"Report as a prerequisite, not a security failure."
+EID-108,Medium,Admin account separation,Privileged accounts have no everyday application assignments,Remove and use standard accounts for daily work.
+EID-109,Info,Applications and consent,SaaS applications use gallery integrations,Integrate supported SaaS with single sign-on and provisioning.
+EID-110,Low,Conditional Access,Named locations contain only public IP ranges,Replace with egress public IPs.
+EID-111,Low,Conditional Access,Named locations are defined,Define egress and country locations where policies need them.
+EID-112,Low,Conditional Access,Trusted locations are justified,Review each trusted range for owner and size.
+EID-115,Medium,External identities,External identity providers are approved,Remove unapproved providers.
+EID-117,Low,Conditional Access,Conditional Access exclusions use groups,Move exclusions to governed groups.
+EID-118,High,Conditional Access,Emergency access accounts are excluded from restrictive policies,Exclude the emergency group from every block or restrict policy.
+EID-120,Critical,Conditional Access,No policy blocks all users from all resources,Scope or disable immediately.
+EID-121,Critical,Conditional Access,Conditional Access is in use,"Deploy the baseline policy set, or security defaults without P1."
+EID-122,Low,Conditional Access,App policies align with app assignment groups,Use the same governed groups.
+EID-123,Low,Sessions and tokens,Sign-in frequency for all users is intentional,Review interval; apply tighter settings to admins and unmanaged devices.
+EID-124,Medium,Applications and consent,Admin consent request workflow is enabled,Enable with named reviewers.
+EID-125,Medium,Hybrid identity,Accidental deletion threshold is deliberate,Confirm the threshold on the sync server.
+EID-126,Low,Hybrid identity,Hybrid Exchange sign-ins have no service principal name errors,Add required service principal names.
+EID-127,Low,External identities,Guests using personal email are reviewed,Confirm business need.
+EID-128,Medium,External identities,Guest invitations are limited to approved domains,Use an allow list in external collaboration settings.
+EID-129,Medium,Devices,Disabled hybrid devices are not still signing in,Investigate and rejoin or retire.
+EID-130,Low,Conditional Access,Conditional Access policy count is manageable,Consolidate and document personas.
+EID-131,High,Workload credentials,Application credential lifetimes are limited,Enforce an app management policy: 180 days for secrets and certificates per CIS.
+EID-132,Critical,Privileged access,Privileged accounts are separate and cloud-only,Create dedicated cloud-only admin accounts.
+EID-133,Medium,Hybrid identity,Authentication authority is cloud-based,Plan migration to cloud authentication with password hash sync.
+EID-134,High,Conditional Access,Guests are blocked from admin portals,"Block guest and external users, excepting approved service providers."
+EID-135,High,Authentication,Admin portals require phishing-resistant MFA,Require the strength for Microsoft admin portals.
+EID-136,High,Legacy protocols,No successful legacy authentication sign-ins remain,"Migrate clients, then block."
+EID-137,High,Applications and consent,Delegated mailbox permissions are reviewed,Revoke unneeded scopes.
+EID-138,High,Applications and consent,Delegated file and site permissions are reviewed,Revoke or narrow to Sites.Selected.
+EID-139,High,Authentication,Passkeys (FIDO2) are enabled,Enable passkey profiles and roll out registration.
+EID-140,Medium,Authentication,Microsoft Authenticator is enabled,"Enable it, with passwordless where appropriate."
+EID-141,Critical,Applications and consent,Application mailbox permissions are reviewed,"Remove, or scope with Exchange RBAC for Applications."
+EID-142,Critical,Applications and consent,Application file and site permissions are reviewed,Use Sites.Selected or equivalent.
+EID-143,Low,Directory hygiene,Security group names are unique,Rename or remove.
+EID-144,Critical,Monitoring,Sync accounts access only expected resources,Treat as possible compromise.
+EID-145,High,Conditional Access,Sync accounts are restricted to trusted locations,Block sync role sign-ins outside the sync server egress.
+EID-146,High,Monitoring,Sync account source addresses are expected,Verify each address.
+EID-147,High,Account lifecycle,Unused sync accounts are removed,Remove accounts from retired servers.
+EID-148,High,Authentication,Security defaults are on when Conditional Access is unavailable,Enable security defaults only for tenants without Conditional Access.
+EID-149,Medium,Lockout,Repeated account lockouts are investigated,Check for password spray and reset or protect accounts.
+EID-153,Critical,Change monitoring,Domain authentication changes are verified,Treat unapproved changes as an incident.
+EID-154,Critical,Change monitoring,Federation setting changes are verified,Validate certificates and issuer; treat unapproved changes as an incident.
+EID-155,Medium,External identities,Guest directory access is restricted,Set the most restrictive guest access level.
+EID-156,Medium,External identities,Guest invitations are limited to approved roles,Limit to Guest Inviter and administrators.
+EID-157,Medium,External identities,Guest self-service sign-up is disabled,Disable unless a governed business flow requires it.
+EID-159,High,Authentication,Guests require MFA,Require MFA for all guest and external user types on all resources.
+EID-160,Medium,Sessions and tokens,Guest sessions have a sign-in frequency,Set an approved interval.
+EID-161,Medium,Applications and consent,Residual Azure AD Graph permissions are removed,Migrate to Microsoft Graph and remove.
+EID-162,Medium,Privileged access,Users in Directory Readers or Writers are justified,"Remove, especially Directory Writers."
+EID-163,High,Privileged access,Applications in Directory Writers are justified,Replace with narrow Graph permissions.
+EID-164,High,Applications and consent,Risk-based step-up consent is enabled,Enable blocking of user consent for risky apps.
+EID-165,Medium,Workload credentials,Key credentials exposed by CVE-2021-42306 are remediated,Remove and rotate.
+EID-166,Medium,Conditional Access,Conditional Access references only existing objects,Remove orphaned references.
+EID-167,Medium,Hybrid identity,Sync account passwords are rotated,"Move to application-based authentication, then remove the accounts."
+EID-168,Medium,Identity risk,Stale risky users are resolved,"Investigate, remediate or dismiss with a reason."
+EID-170,High,Authentication,Synced users without MFA are protected,Register MFA; reset only on evidence of compromise.
+EID-171,High,Identity risk,Risky sign-ins by privileged accounts are blocked,Block all risk levels for privileged roles.
+EID-173,Low,Directory hygiene,Personal alternate email addresses are removed,"Confirm they cannot be used for recovery, then remove."
+EID-174,High,Conditional Access,Trusted network exclusions are limited,Remove location exclusions from MFA policies.
+EID-175,High,Devices,Access requires a compliant or trusted device,Require compliant or hybrid joined devices for company data.
+EID-176,High,Applications and consent,Redirect URIs use HTTPS,Use HTTPS; allow localhost only for native clients.
+EID-178,High,Identity risk,Privileged accounts with user risk are blocked,Block all user risk levels for privileged roles.
+EID-179,High,Identity risk,Risky workload identities are blocked,Block medium and high service principal risk.
+EID-180,High,Identity risk,High and medium sign-in risk requires strong reauthentication,"Block, or require phishing-resistant MFA every time."
+EID-181,Critical,Identity risk,High user risk requires remediation or block,Require secure remediation or block.
+EID-182,High,Identity risk,Risky sign-ins are blocked from admin portals,Block medium and high sign-in risk.
+EID-183,High,Identity risk,Risky sign-ins cannot register security information,Block medium and high sign-in risk on security information registration.
+EID-184,Medium,Licensing readiness,Privileged users have Identity Protection and PIM licensing,Assign licenses to each privileged user.
+EID-185,High,Conditional Access,Conditional Access exclusions are justified,"Record owner, reason and expiry for each."
+EID-186,Medium,Conditional Access,Workload identities are restricted to trusted networks,Block outside approved egress.
+EID-187,Critical,Authentication,All users require MFA on all resources,"Require MFA for all users and resources, excluding only emergency accounts."
+EID-188,Medium,Sessions and tokens,Unmanaged devices get short non-persistent sessions,Set one-hour sign-in frequency and never persist the browser.
+EID-189,High,Devices,Privileged users require compliant devices,Require compliant devices or privileged access workstations.
+EID-191,Low,Authentication,Administrator password reset settings are deliberate,Decide per policy; require strong methods.
+EID-192,Info,Access governance,Identity Secure Score gaps are tracked,Report as information; avoid duplicate failures.
+EID-193,Info,Access governance,Active Entra recommendations are tracked,Assign owners and dates.
+EID-194,Medium,Applications and consent,Applications require user assignment,Require assignment on sensitive apps.
+EID-195,Critical,Hybrid identity,Sync cannot take over cloud accounts,Enable both blocking features.
+EID-196,Medium,Hybrid identity,Sync accounts cannot receive Temporary Access Pass,Exclude them.
+EID-197,High,Access governance,Exclusion groups have recurring access reviews,Create recurring reviews.
+EID-198,High,Access governance,Privileged roles have recurring access reviews,Review weekly or monthly.
+EID-199,Medium,Access governance,Guest access has recurring reviews,Create recurring guest reviews.
+EID-200,Medium,Identity risk,Report suspicious activity is enabled,Enable for all users.
+EID-201,High,Authentication,Authentication methods migration is complete,Set migration to Complete.
+EID-202,High,Conditional Access,Device code flow is blocked,Block for all users; exclude named devices only with approval.
+EID-203,High,Sessions and tokens,Intune enrollment requires MFA every time,Require MFA with every-time sign-in frequency.
+EID-204,High,Conditional Access,Exclusion groups are in restricted management administrative units,Move groups to a restricted management unit.
+EID-205,Info,Conditional Access,Exclusion group protection method is deliberate,Review: protect with a restricted unit or role-assignable setting.
+EID-206,Medium,Hybrid identity,Cloud password validation is off in federated tenants,Disable unless required.
+EID-207,Medium,Account lifecycle,Shared mailbox accounts cannot sign in,Block sign-in.
+EID-209,High,Conditional Access,Copilot apps require MFA and compliant devices,Cover both through all-resource policies and verify no exclusions.
+EID-210,High,Privileged access,Credential-adding rights on applications are limited,"Reduce owners, permissions and roles that grant this."
+EID-211,Critical,Privileged access,Role-granting rights are limited,Remove or tightly control.
+EID-212,High,Privileged access,Group membership management rights are limited,Reduce and protect sensitive groups.
+EID-213,High,Conditional Access,Exclusion groups stay small,Reduce membership.
+EID-214,High,Identity risk,Risky agent identities and agent users are blocked,Block high-risk agent identities and agent users.
 GAP-01,Critical,Authentication,"SMS and voice users are migrated before Microsoft-provided delivery retires (Feb 1, 2027; Jul 1, 2027 for Global Administrators and external users)",Meet the check as titled. Reference: Microsoft Learn 
 GAP-02,High,Authentication,"SMS, voice and email one-time passcode methods are disabled","Meet the check as titled. Reference: SCuBA, CIS MS.AAD.3.5; CIS 5.2.3.5, 5.2.3.7"
 GAP-03,High,Authentication,Phishing-resistant MFA is enforced for all users,Meet the check as titled. Reference: SCuBA MS.AAD.3.1
