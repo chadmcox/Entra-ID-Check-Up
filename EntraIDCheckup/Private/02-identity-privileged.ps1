@@ -1,0 +1,41 @@
+$script:globalAdmin = "62e90394-69f5-4237-9190-012177145e10"
+$script:criticalRoles = [ordered]@{
+    "62e90394-69f5-4237-9190-012177145e10" = "Global Administrator"
+    "e8611ab8-c189-46e8-94e1-60213ab1f814" = "Privileged Role Administrator"
+    "7be44c8a-adaf-4e2a-84d6-ab2649e08a13" = "Privileged Authentication Administrator"
+    "194ae4cb-b126-40b2-bd5b-6091b380977d" = "Security Administrator"
+    "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3" = "Application Administrator"
+    "158c047a-c907-4556-b7ef-446551a6b5f7" = "Cloud Application Administrator"
+    "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9" = "Conditional Access Administrator"
+    "29232cdf-9323-42fd-ade2-1d097af3e4de" = "Exchange Administrator"
+    "f28a1f50-f6e7-4571-818b-6a12f2af6b6c" = "SharePoint Administrator"
+    "fe930be7-5e62-47db-91af-98c3a49a38b1" = "User Administrator"
+    "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2" = "Hybrid Identity Administrator"
+}
+# Active and eligible directory role assignments with their principals.
+function Get-RoleMember {
+    param([string[]]$RoleId = @($script:criticalRoles.Keys))
+    @(Get-Data assignments) + @(Get-Data eligible) | Where-Object { $_.roleDefinitionId -in $RoleId }
+}
+function Get-RoleUser {
+    param([string[]]$RoleId = @($script:criticalRoles.Keys))
+    $ids = (Get-RoleMember $RoleId | Where-Object { $_.principal.'@odata.type' -match "user$" }).principalId | Sort-Object -Unique
+    $direct = @(Get-Data usersbasic | Where-Object { $_.id -in $ids })
+    $groupIds = (Get-RoleMember $RoleId | Where-Object { $_.principal.'@odata.type' -match "group$" }).principalId | Sort-Object -Unique
+    $nested = @($groupIds | ForEach-Object { Get-GraphItem "groups/$_/transitiveMembers/microsoft.graph.user?`$select=id" }).id
+    @($direct) + @(Get-Data usersbasic | Where-Object { $_.id -in $nested }) | Sort-Object id -Unique
+}
+function Get-Registration { param($Ids) Get-Data registration | Where-Object { $_.id -in $Ids } }
+function Get-Method { param($Id) (Get-Data methods).authenticationMethodConfigurations | Where-Object { $_.id -eq $Id } }
+function Get-DefaultPermission { (Get-Data authz | Select-Object -First 1).defaultUserRolePermissions }
+function Get-Setting {
+    param($Template, $Name)
+    ((Get-Data settings | Where-Object { $_.displayName -eq $Template }).values | Where-Object { $_.name -eq $Name }).value
+}
+function Get-PimRule {
+    param($RuleId, [string[]]$RoleId = @($script:criticalRoles.Keys))
+    Get-Data pim | Where-Object { $_.roleDefinitionId -in $RoleId } |
+        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } },
+                      @{ n = "rule"; e = { $_.policy.rules | Where-Object { $_.id -eq $RuleId } } }
+}
+function Test-License { param($Plan) [bool](Get-Data skus | ForEach-Object { $_.servicePlans } | Where-Object { $_.servicePlanName -match $Plan }) }

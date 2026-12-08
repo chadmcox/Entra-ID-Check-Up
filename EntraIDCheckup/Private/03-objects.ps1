@@ -1,0 +1,22 @@
+# Users, groups, devices, applications and consent.
+$script:microsoftTenants = "f8cdef31-a31e-4b4a-93e4-5f571e91255a", "72f988bf-86f1-41af-91ab-2d7cd011db47"
+$script:graphAppId = "00000003-0000-0000-c000-000000000000"
+$script:personalMail = "(gmail|outlook|hotmail|yahoo|live|icloud|aol|proton)\."
+function Get-ThirdPartySp { Get-Data sps | Where-Object { $_.appOwnerOrganizationId -notin $script:microsoftTenants -and $_.servicePrincipalType -eq "Application" } }
+function Get-AppCredential { param($Object) @($Object.passwordCredentials) + @($Object.keyCredentials) | Where-Object { $null -ne $_ } }
+function Get-Grant {
+    param([string]$Scope, [string]$ConsentType)
+    $ids = @(Get-ThirdPartySp).id
+    Get-Data grants | Where-Object { $_.clientId -in $ids -and (-not $Scope -or $_.scope -match $Scope) -and (-not $ConsentType -or $_.consentType -eq $ConsentType) }
+}
+function Get-SpName { param($Ids) Get-Data sps | Where-Object { $_.id -in $Ids } }
+# Application permissions granted on Microsoft Graph, by permission name.
+function Get-GraphAppRole {
+    param([string]$Permission)
+    if (-not $script:graphSp) { $script:graphSp = Invoke-GraphPage "servicePrincipals(appId='$script:graphAppId')?`$select=id,appRoles" }
+    if (-not $script:graphAssigned) { $script:graphAssigned = @(Get-GraphItem "servicePrincipals/$($script:graphSp.id)/appRoleAssignedTo?`$top=999") }
+    $ids = @($script:graphSp.appRoles | Where-Object { $_.value -match $Permission }).id
+    $script:graphAssigned | Where-Object { $_.appRoleId -in $ids }
+}
+function Get-MemberUser { Get-Data usersbasic | Where-Object { $_.userType -eq "Member" } }
+function Get-SignInUser { Get-Data users }   # signInActivity needs Entra ID P1; without it these checks report Error

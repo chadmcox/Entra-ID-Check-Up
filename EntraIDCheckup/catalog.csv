@@ -1,0 +1,101 @@
+Id,Severity,Category,Title,Recommendation
+GAP-01,Critical,Authentication,"SMS and voice users are migrated before Microsoft-provided delivery retires (Feb 1, 2027; Jul 1, 2027 for Global Administrators and external users)",Meet the check as titled. Reference: Microsoft Learn 
+GAP-02,High,Authentication,"SMS, voice and email one-time passcode methods are disabled","Meet the check as titled. Reference: SCuBA, CIS MS.AAD.3.5; CIS 5.2.3.5, 5.2.3.7"
+GAP-03,High,Authentication,Phishing-resistant MFA is enforced for all users,Meet the check as titled. Reference: SCuBA MS.AAD.3.1
+GAP-04,Medium,Authentication,Authenticator shows application and location context,"Meet the check as titled. Reference: SCuBA, CIS MS.AAD.3.3; CIS 5.2.3.1"
+GAP-05,High,Authentication,Managed device is required to register security information,"Meet the check as titled. Reference: SCuBA, CIS MS.AAD.3.8; CIS 5.2.2.10"
+GAP-06,Medium,Authentication,Smart lockout threshold and duration meet the chosen profile,"Meet the check as titled. Reference: CIS, DISA CIS 5.2.3.8, 5.2.3.9; V-270208"
+GAP-07,Medium,Authentication,System-preferred MFA is enabled,Meet the check as titled. Reference: CIS CIS 5.2.3.6
+GAP-08,Medium,Risk,Administrators are notified of high-risk users,Meet the check as titled. Reference: SCuBA MS.AAD.2.2
+GAP-09,Critical,Monitoring,"Sign-in, audit and risk logs are exported to a SIEM with retention","Meet the check as titled. Reference: SCuBA, DISA MS.AAD.4.1; V-270227"
+GAP-10,High,Monitoring,Every emergency access sign-in raises an alert,Meet the check as titled. Reference: Microsoft Learn 
+GAP-11,Critical,Operations,Emergency access has two cloud-only accounts and a drill at least every 90 days,Meet the check as titled. Reference: Microsoft Learn 
+GAP-12,Medium,Operations,"Conditional Access changes use report-only, What If and change records",Meet the check as titled. Reference: Recommendation 
+GAP-13,Medium,Operations,Policy configuration is exported and checked for drift,Meet the check as titled. Reference: Recommendation 
+GAP-14,Medium,Operations,Report-only and Microsoft-managed policies have a decision date,Meet the check as titled. Reference: Maester MT.1224
+GAP-15,Medium,Operations,"Joiner, mover and leaver processes are automated and tested",Meet the check as titled. Reference: Recommendation 
+GAP-16,High,Applications,App management policy blocks secrets and limits credential lifetime,"Meet the check as titled. Reference: SCuBA, CIS MS.AAD.5.5, 5.6, 5.7; CIS 5.1.5.3-5.1.5.6; MT.1002"
+GAP-17,Critical,Applications,No application has a permission path to Global Administrator,Meet the check as titled. Reference: Maester MT.1050; MT.1051
+GAP-18,High,Applications,Federated credential subjects are specific and immutable,Meet the check as titled. Reference: Maester MT.1226
+GAP-19,High,Privileged access,Fine-grained roles are used instead of Global Administrator,Meet the check as titled. Reference: SCuBA MS.AAD.7.2
+GAP-20,High,Privileged access,Global Administrator activation raises an alert and needs approval,"Meet the check as titled. Reference: SCuBA MS.AAD.7.6, 7.8"
+GAP-21,High,Privileged access,Privileged work uses hardened admin workstations,Meet the check as titled. Reference: Recommendation 
+GAP-22,High,Tokens,Token protection is enforced where supported,Meet the check as titled. Reference: CIS CIS 5.2.2.16
+GAP-23,Medium,Tokens,Authentication transfer is blocked,Meet the check as titled. Reference: CIS CIS 5.2.2.17
+GAP-24,Medium,Tokens,Continuous access evaluation and strict location enforcement are reviewed,Meet the check as titled. Reference: Recommendation 
+GAP-25,Low,Network,Compliant network (Global Secure Access) is evaluated for sensitive apps,Meet the check as titled. Reference: Recommendation 
+GAP-26,Medium,Devices,Device join is restricted and per-user device quota is limited,"Meet the check as titled. Reference: CIS CIS 5.1.4.1, 5.1.4.2"
+GAP-27,High,Devices,Local administrator on joined devices is limited and LAPS is enabled,Meet the check as titled. Reference: CIS CIS 5.1.4.3-5.1.4.5
+GAP-28,Low,Devices,Users cannot recover BitLocker keys without a documented need,Meet the check as titled. Reference: CIS CIS 5.1.4.6
+GAP-29,Medium,Users,Non-administrators cannot create tenants,Meet the check as titled. Reference: CIS CIS 5.1.2.3
+GAP-30,Low,Users,Microsoft 365 group creation is restricted,Meet the check as titled. Reference: CIS CIS 5.1.3.4
+GAP-32,Medium,Hybrid,Seamless single sign-on is disabled when not needed,Meet the check as titled. Reference: Maester MT.1084
+AGT-01,High,Agent identity,Users cannot create agent identity blueprints,Limit creation to named roles
+AGT-02,Medium,Agent identity,"Agents use agent identity blueprints, not plain app registrations",Move agents to blueprints and agent identities
+AGT-03,Medium,Agent identity,Every agent identity and blueprint principal links to a valid blueprint,Remove or repair orphans
+AGT-04,High,Agent identity,"Blueprints, principals and agent identities have an active sponsor",Assign a business sponsor and re-check on role change or exit
+AGT-05,High,Agent identity,Blueprints and agent identities have an active technical owner,Assign a technical owner
+AGT-06,Medium,Agent identity,Accountability does not depend on one person,Add a second person or a group where the object type supports it
+AGT-07,Low,Agent identity,Agent sponsors have a manager for handoff,Populate manager
+AGT-08,High,Agent identity,Blueprint owners are protected as privileged accounts,Owners can create and change agent identities of their blueprint without an Agent ID role; treat them as privileged
+AGT-09,High,Agent identity,Agent ID administration roles are eligible and time-bound,Use Privileged Identity Management (PIM)
+AGT-10,High,Agent identity,Blueprints do not use client secrets,"Use a federated identity credential with a managed identity, or a certificate"
+AGT-11,High,Agent identity,"Blueprint credentials are unexpired, short-lived and few",Rotate and remove
+AGT-12,Critical,Agent identity,Blueprint federated credential trust is narrow and approved,Remove unknown issuers and broad or stale subjects
+AGT-13,Medium,Agent identity,Number of agent identities sharing one blueprint credential is justified,"The blueprint is the credential boundary: split blueprints by owner, environment and sensitivity"
+AGT-14,High,Agent identity,"Blueprint inheritable permissions are enumerated, never all-allowed",List only needed scopes
+AGT-15,High,Agent identity,Enumerated inheritable permissions contain no unapproved high-impact scopes,Review on every change; every agent identity of the blueprint can receive them
+AGT-16,Critical,Agent identity,Grants on blueprint principals are reviewed as grants to all child agents,Remove grants not needed by every child agent; grant the rest per agent identity
+AGT-17,Critical,Agent identity,"Effective agent permissions, direct plus inherited, have no high-risk Graph access",Report direct and inherited separately; remove excess
+AGT-18,High,Agent identity,Agents hold no user-consented delegated permissions outside approval,Use admin consent workflow
+AGT-19,Critical,Agent identity,Agent identities and agent users hold no privileged directory roles,Remove; use narrow application permissions
+AGT-20,High,Agent identity,Agent identities are not in groups that grant sensitive access without approval,"Review memberships, including app and SharePoint access groups"
+AGT-21,High,Agent identity,Agent identities have least-privilege Azure role assignments,Scope Azure roles to the resource
+AGT-22,Medium,Agent identity,Agent user accounts exist only where a user object is required,Delete unused; remove unneeded licences and mailbox access
+AGT-23,High,Agent identity,Foreign blueprint principals are on an approved list,Disable unapproved principals
+AGT-24,High,Agent identity,Blueprint and agent redirect URIs are safe,Fix URIs
+AGT-25,Medium,Agent identity,Agents that expose app roles require assignment,Require assignment
+AGT-26,Low,Agent identity,"Blueprints and agents have clear names, descriptions and a service record",Add naming and ticket reference to provisioning
+AGT-27,Medium,Agent identity,Unused agent identities are removed,"Disable, observe, then delete"
+AGT-28,High,Agent identity,Disabled or retired agents keep no access,Add removal to the retirement runbook
+AGT-29,Medium,Agent identity,Agent access is time-bound and reviewed,Set expiry and sponsor approval
+AGT-30,High,Agent identity,Conditional Access covers agent identities and agent users,Start report-only; MFA does not apply to agent identities
+AGT-31,Critical,Agent identity,Conditional Access blocks high-risk agents and risk is remediated,Triage and revoke access for risky agents
+AGT-32,High,Agent identity,"Agent sign-in, audit and risk logs are exported and retained",Enable diagnostic settings
+AGT-33,High,Agent identity,"Changes to blueprint credentials, owners and permissions raise alerts","Alert on new secret, certificate, federated credential, owner, inheritable permission or consent"
+AGT-34,High,Agent identity,Users reach interactive agents through Microsoft Entra authentication,Require authentication on the agent host; absence of sign-in evidence needs owner review
+XTAP-01,Medium,Cross-tenant access,Cross-tenant access defaults are deliberately set and recorded,Decide each default; keep an exported baseline
+XTAP-02,Medium,Cross-tenant access,Default B2B collaboration inbound matches risk appetite,Analyse sign-in logs before restricting
+XTAP-03,High,Cross-tenant access,Default B2B collaboration outbound is restricted for sensitive tenants,Restrict by default and add partners; analyse usage first
+XTAP-04,High,Cross-tenant access,Default B2B direct connect inbound is blocked,Enable per partner for Teams shared channels only
+XTAP-05,High,Cross-tenant access,Default B2B direct connect outbound is blocked,Enable per partner
+XTAP-06,High,Cross-tenant access,Default inbound trust of external MFA and device claims is off,Grant trust per vetted partner
+XTAP-07,High,Cross-tenant access,Default automatic invitation redemption is off,Use only for tenants you control
+XTAP-08,Medium,Cross-tenant access,"Every partner entry has an owner, purpose and review date",Review at least yearly; the register is kept outside the tenant policy
+XTAP-09,Low,Cross-tenant access,Unused partner entries are removed,Remove stale entries and their trust
+XTAP-10,Medium,Cross-tenant access,High-volume external tenants have an explicit partner decision,Add partner settings or record that defaults apply
+XTAP-11,High,Cross-tenant access,Partner B2B settings do not grant all users all apps without approval,"Scope users, groups and applications"
+XTAP-12,High,Cross-tenant access,Direct connect is enabled only for approved partners and groups,Scope to the shared channel users
+XTAP-13,High,Cross-tenant access,Partner MFA trust is granted only to vetted partners,Confirm partner MFA strength and incident contact
+XTAP-14,High,Cross-tenant access,Partner device trust is granted only to vetted partners,You rely on the partner device policy; record that acceptance
+XTAP-15,Critical,Cross-tenant access,"Trusted or not, external users are required to do MFA by Conditional Access",Require MFA or authentication strength
+XTAP-16,Medium,Cross-tenant access,Direct connect partners can satisfy MFA requirements,Otherwise access fails
+XTAP-17,Low,Cross-tenant access,MFA registration policy accounts for trusted external users,Review the ID Protection MFA registration policy exclusions
+XTAP-18,High,Cross-tenant access,Partner automatic redemption is limited to tenants you control,Turn off for third parties
+XTAP-19,Critical,Cross-tenant access,Inbound user synchronization is allowed only from intended source tenants,A source tenant can create users in yours; remove unapproved entries
+XTAP-20,Critical,Cross-tenant access,Inbound group and role-enabled group synchronization are off unless approved,"Role-enabled sync creates role-assignable groups; approve each source (property names not verified, check first)"
+XTAP-21,Critical,Cross-tenant access,Synchronized and external members hold no privileged access,Review separately from guests
+XTAP-22,High,Cross-tenant access,"Outbound synchronization jobs are inventoried, scoped and healthy",Remove unused jobs; scope tightly
+XTAP-23,High,Cross-tenant access,Service provider partner entries match approved providers,Reconcile with delegated admin (GDAP) relationships; the MFA trust setting is not applied to GDAP sign-ins
+XTAP-24,High,Cross-tenant access,Multitenant organization membership matches owned tenants,Remove unexpected tenants
+XTAP-25,Medium,Cross-tenant access,Multitenant organization partner templates are reviewed,Check before adding tenants
+XTAP-26,High,Cross-tenant access,Cross-cloud collaboration is enabled only where required,"Review before commercial, Government or China collaboration"
+XTAP-27,Medium,Cross-tenant access,Restrictive settings still allow required Microsoft services,Without them external encrypted mail and Conditional Access prompts fail
+XTAP-28,Low,Cross-tenant access,Invitation redemption identity provider order is intentional,Disable providers you do not accept
+XTAP-29,High,Cross-tenant access,Tenant restrictions v2 default policy blocks external accounts,Build exceptions before enforcement
+XTAP-30,High,Cross-tenant access,Tenant restrictions v2 is enforced on managed networks or devices,A policy without signaling has no effect; data plane protection is preview
+XTAP-31,Medium,Cross-tenant access,Consumer Microsoft accounts are controlled by tenant restrictions,Add the Microsoft accounts organization entry
+XTAP-32,Medium,Cross-tenant access,Tenant restrictions v1 headers are retired,Move the allow list to partner policies
+XTAP-33,High,Cross-tenant access,Cross-tenant access changes require a protected action policy,Configure protected actions and test emergency access
+XTAP-34,High,Cross-tenant access,Changes to cross-tenant access raise alerts and are reconciled,Watch AuditLogs for cross-tenant access operations; confirm operation names in your tenant
+XTAP-35,Medium,Cross-tenant access,Administration of cross-tenant access uses least privilege,Use PIM eligibility
