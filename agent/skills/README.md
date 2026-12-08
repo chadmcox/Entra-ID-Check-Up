@@ -1,3 +1,3 @@
 # Skills
 
-One `SKILL.md` per task, shared by the clients.
+One shared skill for Claude, Copilot Cowork and GitHub Copilot. Client differences go in `../setup/`.
