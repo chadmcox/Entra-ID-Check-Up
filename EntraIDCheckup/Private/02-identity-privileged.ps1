@@ -64,12 +64,14 @@ function Get-PimRule {
 }
 function Get-ApproverCount {
     param($Approver)
-    # A group counts as its members. The groupmembers dataset returns up to 20 per group, enough to tell if there are two.
-    $group = Get-Data groupmembers
-    $n = @($Approver | ForEach-Object {
+    # Distinct users who can approve: single users plus the direct user members of approver groups.
+    # Service principals and nested groups can't approve, and a user listed twice is one approver.
+    # The groupmembers dataset returns up to 20 members per group, enough to tell if there are two.
+    $group = @(Get-Data groupmembers)
+    @($Approver | ForEach-Object {
         $id = $_.groupId
-        if ($id) { @(($group | Where-Object { $_.id -eq $id }).members).Count } elseif ($_.userId) { 1 } else { 0 }
-    } | Measure-Object -Sum).Sum
-    [int]$n
+        if ($_.userId) { $_.userId }
+        elseif ($id) { ($group | Where-Object { $_.id -eq $id }).members | Where-Object { -not $_.'@odata.type' -or $_.'@odata.type' -match "user$" } | ForEach-Object { $_.id } }
+    } | Sort-Object -Unique).Count
 }
 function Test-License { param($Plan) [bool](Get-Data skus | ForEach-Object { $_.servicePlans } | Where-Object { $_.servicePlanName -match $Plan }) }

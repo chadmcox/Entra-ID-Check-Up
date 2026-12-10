@@ -29,7 +29,7 @@ Require MFA to activate admin roles (EID-065)
 Activation is the moment to prove it's really the admin.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: RoleManagementPolicy.Read.Directory; plus Organization.Read.All to identify the tenant
+Graph scopes: RoleManagementPolicy.Read.Directory Policy.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
@@ -37,11 +37,16 @@ Run this file directly to run only this check. The module dot-sources it instead
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-065" @args; return }
 $script:checks["EID-065"] = {
+    # Per role: MFA on activation, or an authentication context that an enabled Conditional Access policy enforces with MFA.
+    # PIM falls back to MFA only when no Conditional Access policy targets the context; a disabled or report-only policy turns the fallback off.
     $noMfa = @(Get-PimRule "Enablement_EndUser_Assignment" | Where-Object { $_.rule.enabledRules -notcontains "MultiFactorAuthentication" })
-    $context = @((Get-PimRule "AuthenticationContext_EndUser_Assignment" | Where-Object { $_.rule.isEnabled }).roleDefinitionId)
-    $none = @($noMfa | Where-Object { $_.roleDefinitionId -notin $context })
-    $contextOnly = @($noMfa | Where-Object { $_.roleDefinitionId -in $context })
-    if ($none.Count) { Test-None $none }
-    elseif ($contextOnly.Count) { New-Result "Review" "Authentication context replaces MFA on activation. Confirm an enabled Conditional Access policy targets it: $(Format-Item $contextOnly)" }
-    else { Test-None @() }
+    $context = @(Get-PimRule "AuthenticationContext_EndUser_Assignment" | Where-Object { $_.rule.isEnabled -and $_.rule.claimValue })
+    $gap = @($noMfa | Where-Object {
+        $role = $_.roleDefinitionId
+        $claim = ($context | Where-Object { $_.roleDefinitionId -eq $role }).rule.claimValue
+        if (-not $claim) { return $true }
+        $target = @(Get-Data ca | Where-Object { $_.conditions.applications.includeAuthenticationContextClassReferences -contains $claim })
+        $target.Count -and -not ($target | Where-Object { $_.state -eq "enabled" -and (Test-Mfa $_) })
+    })
+    Test-None $gap
 }
