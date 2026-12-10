@@ -34,6 +34,7 @@ function global:Invoke-MgGraphRequest {
     param($Method, $Uri, $OutputType, $Headers)
     $hit = $global:fake.Keys | Where-Object { $Uri -match $_ } | Select-Object -First 1
     $json = if ($Uri -match '/organization') { '{"value":[{"id":"tenant-mock"}]}' } elseif ($hit) { $global:fake[$hit] } else { '{"value":[]}' }
+    if ($json -like "THROW *") { throw $json.Substring(6) }   # a scenario value of "THROW <message>" fakes a failed Graph read
     $json | ConvertFrom-Json
 }
 
@@ -44,11 +45,11 @@ $pra = "e8611ab8-c189-46e8-94e1-60213ab1f814"
 $msa = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 function Test-Scenario {
-    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data, [string]$EvidenceMatch = ".", [string[]]$Emergency = @())
+    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data, [string]$EvidenceMatch = ".", [string[]]$Emergency = @(), [string[]]$Approved = @())
     $global:fake = [ordered]@{}
     $Data.GetEnumerator() | ForEach-Object { $global:fake[$_.Key] = $_.Value }
     $run = Join-Path $root "$CheckId-$($Name -replace '\W', '-')"
-    Invoke-EntraIDCheckup -Environment Global -RunPath $run -CheckId $CheckId -EmergencyAccountId $Emergency *> $null
+    Invoke-EntraIDCheckup -Environment Global -RunPath $run -CheckId $CheckId -EmergencyAccountId $Emergency -ApprovedPartnerTenantId $Approved *> $null
     $row = Import-Csv (Join-Path $run "results.csv") | Where-Object Id -eq $CheckId
     $Name | Select-Object @{ n = "Check"; e = { $CheckId } }, @{ n = "Scenario"; e = { $_ } }, @{ n = "Expected"; e = { $Expected } },
         @{ n = "Actual"; e = { $row.Status } }, @{ n = "Result"; e = { if ($row.Status -eq $Expected -and $row.Evidence -match $EvidenceMatch) { "PASS" } else { "FAIL" } } }, @{ n = "Evidence"; e = { $row.Evidence } }
@@ -131,6 +132,15 @@ $results = @(
     Test-Scenario XTAP-31 "No entry, default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
     Test-Scenario XTAP-31 "Entry blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr blocked blocked $someApps }) }
     Test-Scenario XTAP-31 "Entry allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr allowed allowed $someApps }) }
+
+    # Issue 8 #10: XTAP-20 reads inbound group sync per partner, like XTAP-19 does for users.
+    $sync = 'crossTenantAccessPolicy/partners\?\$select=tenantId&\$expand=identitySynchronization'
+    $groupSync = ConvertTo-Page @(@{ tenantId = "t-partner"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $true } } }, @{ tenantId = "t-users-only"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $false } } })
+    Test-Scenario XTAP-20 "Group sync allowed, no approved list" Review @{ $sync = $groupSync } "t-partner"
+    Test-Scenario XTAP-20 "Group sync allowed from an unapproved tenant" Fail @{ $sync = $groupSync } "t-partner" -Approved "t-other"
+    Test-Scenario XTAP-20 "Group sync allowed only from an approved tenant" Pass @{ $sync = $groupSync } -Approved "t-partner"
+    Test-Scenario XTAP-20 "No partner allows group sync" Pass @{ $sync = ConvertTo-Page @(@{ tenantId = "t-users-only"; identitySynchronization = @{ groupSyncInbound = @{ isSyncAllowed = $false } } }) }
+    Test-Scenario XTAP-20 "Sync policies unreadable" Error @{ $sync = "THROW 403 Forbidden" } "Forbidden"
     # Risk detections: EID-050 takes what EID-051 to EID-055 and EID-052 don't.
     $det = @{ 'riskDetections' = ConvertTo-Page @(@{ riskEventType = "anonymizedIPAddress"; userPrincipalName = "anon@contoso.example" }, @{ riskEventType = "unlikelyTravel"; userPrincipalName = "travel@contoso.example" }) }
     Test-Scenario EID-050 "Anonymous IP stays in EID-050" Fail $det "anon@"
