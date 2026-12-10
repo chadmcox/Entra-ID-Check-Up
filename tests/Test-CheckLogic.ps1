@@ -132,6 +132,15 @@ $results = @(
     Test-Scenario XTAP-31 "No entry, default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
     Test-Scenario XTAP-31 "Entry blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr blocked blocked $someApps }) }
     Test-Scenario XTAP-31 "Entry allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr allowed allowed $someApps }) }
+
+    # Issue 8 #10: XTAP-20 reads inbound group sync per partner, like XTAP-19 does for users.
+    $sync = 'crossTenantAccessPolicy/partners\?\$select=tenantId&\$expand=identitySynchronization'
+    $groupSync = ConvertTo-Page @(@{ tenantId = "t-partner"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $true } } }, @{ tenantId = "t-users-only"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $false } } })
+    Test-Scenario XTAP-20 "Group sync allowed, no approved list" Review @{ $sync = $groupSync } "t-partner"
+    Test-Scenario XTAP-20 "Group sync allowed from an unapproved tenant" Fail @{ $sync = $groupSync } "t-partner" -Approved "t-other"
+    Test-Scenario XTAP-20 "Group sync allowed only from an approved tenant" Pass @{ $sync = $groupSync } -Approved "t-partner"
+    Test-Scenario XTAP-20 "No partner allows group sync" Pass @{ $sync = ConvertTo-Page @(@{ tenantId = "t-users-only"; identitySynchronization = @{ groupSyncInbound = @{ isSyncAllowed = $false } } }) }
+    Test-Scenario XTAP-20 "Sync policies unreadable" Error @{ $sync = "THROW 403 Forbidden" } "Forbidden"
     # Risk detections: EID-050 takes what EID-051 to EID-055 and EID-052 don't.
     $det = @{ 'riskDetections' = ConvertTo-Page @(@{ riskEventType = "anonymizedIPAddress"; userPrincipalName = "anon@contoso.example" }, @{ riskEventType = "unlikelyTravel"; userPrincipalName = "travel@contoso.example" }) }
     Test-Scenario EID-050 "Anonymous IP stays in EID-050" Fail $det "anon@"
@@ -202,15 +211,6 @@ $results = @(
     Test-Scenario XTAP-29 "Default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
     Test-Scenario XTAP-29 "Default blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $someApps } }
     Test-Scenario XTAP-29 "Default allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $someApps } }
-
-    # Issue 8 #10: XTAP-20 reads inbound group sync per partner, like XTAP-19 does for users.
-    $sync = 'crossTenantAccessPolicy/partners\?\$select=tenantId&\$expand=identitySynchronization'
-    $groupSync = ConvertTo-Page @(@{ tenantId = "t-partner"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $true } } }, @{ tenantId = "t-users-only"; identitySynchronization = @{ userSyncInbound = @{ isSyncAllowed = $true }; groupSyncInbound = @{ isSyncAllowed = $false } } })
-    Test-Scenario XTAP-20 "Group sync allowed, no approved list" Review @{ $sync = $groupSync } "t-partner"
-    Test-Scenario XTAP-20 "Group sync allowed from an unapproved tenant" Fail @{ $sync = $groupSync } "t-partner" -Approved "t-other"
-    Test-Scenario XTAP-20 "Group sync allowed only from an approved tenant" Pass @{ $sync = $groupSync } -Approved "t-partner"
-    Test-Scenario XTAP-20 "No partner allows group sync" Pass @{ $sync = ConvertTo-Page @(@{ tenantId = "t-users-only"; identitySynchronization = @{ groupSyncInbound = @{ isSyncAllowed = $false } } }) }
-    Test-Scenario XTAP-20 "Sync policies unreadable" Error @{ $sync = "THROW 403 Forbidden" } "Forbidden"
 )
 "scenarios=$($results.Count)"
 $results | Select-Object Check, Scenario, Expected, Actual, Result | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
