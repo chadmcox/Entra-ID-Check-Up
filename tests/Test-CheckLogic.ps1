@@ -22,7 +22,7 @@ from the use or distribution of the Sample Code..
 Runs the changed checks against small fake Graph scenarios and checks each status; no sign-in.
 url: Microsoft Graph authentication commands - https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
 #>
-# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the issue 8 fixes (EID-001, XTAP-15, XTAP-29), the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
+# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the issue 8 fixes (EID-001, XTAP-15, XTAP-29), EID-207 batching, the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
 # All IDs are placeholders, except Microsoft's built-in role template IDs and the Microsoft accounts tenant ID, which are the same in every tenant.
 # Run in a new PowerShell session: .\tests\Test-CheckLogic.ps1
 param([string]$ModulePath = (Join-Path $PSScriptRoot "../EntraIDCheckup"))
@@ -31,7 +31,7 @@ $ErrorActionPreference = "Stop"
 function global:Get-MgEnvironment { param($Name) '{"Name":"Global","GraphEndpoint":"https://graph.example.test"}' | ConvertFrom-Json }
 function global:Connect-MgGraph { param($Environment, $TenantId, $ClientId, $CertificateThumbprint, [string[]]$Scopes, [switch]$NoWelcome) }
 function global:Invoke-MgGraphRequest {
-    param($Method, $Uri, $OutputType, $Headers)
+    param($Method, $Uri, $OutputType, $Headers, $Body, $ContentType)
     $hit = $global:fake.Keys | Where-Object { $Uri -match $_ } | Select-Object -First 1
     $json = if ($Uri -match '/organization') { '{"value":[{"id":"tenant-mock"}]}' } elseif ($hit) { $global:fake[$hit] } else { '{"value":[]}' }
     $json | ConvertFrom-Json
@@ -195,6 +195,15 @@ $results = @(
     Test-Scenario EID-065 "Context policy targets roles only" Fail @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeRoles = @($ga) } } "directory roles only"
     Test-Scenario EID-065 "Context policy excludes a group with an eligible user" Fail @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeUsers = @("All"); excludeGroups = @("g-ex") }; 'roleEligibilityScheduleInstances' = $eligibleGa; 'groups/g-ex/transitiveMembers' = ConvertTo-Page @(@{ id = "u-elig" }) } "excludes an eligible user"
     Test-Scenario EID-065 "Context policy excludes someone not eligible" Pass @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeUsers = @("All"); excludeUsers = @("u-other") }; 'roleEligibilityScheduleInstances' = $eligibleGa }
+
+    # EID-207: shared mailboxes found through one $batch request; users with no mailbox (404) are expected.
+    $mailUsers = @{ 'users\?\$select=id,displayName' = ConvertTo-Page @(@{ id = "u1"; userPrincipalName = "shared@contoso.example"; userType = "Member"; accountEnabled = $true; mail = "shared@contoso.example" }, @{ id = "u2"; userPrincipalName = "nobox@contoso.example"; userType = "Member"; accountEnabled = $true; mail = "nobox@contoso.example" }) }
+    $batchShared = $mailUsers.Clone(); $batchShared['\$batch'] = ConvertTo-Json -Depth 6 @{ responses = @(@{ id = "0"; status = 200; body = @{ userPurpose = "shared" } }, @{ id = "1"; status = 404; body = @{} }) }
+    $batchNone = $mailUsers.Clone(); $batchNone['\$batch'] = ConvertTo-Json -Depth 6 @{ responses = @(@{ id = "0"; status = 200; body = @{ userPurpose = "user" } }, @{ id = "1"; status = 404; body = @{} }) }
+    $batchDenied = $mailUsers.Clone(); $batchDenied['\$batch'] = ConvertTo-Json -Depth 6 @{ responses = @(@{ id = "0"; status = 403; body = @{} }, @{ id = "1"; status = 403; body = @{} }) }
+    Test-Scenario EID-207 "Unlicensed shared mailbox" Fail $batchShared "shared@"
+    Test-Scenario EID-207 "No shared mailbox, one user without a mailbox" Pass $batchNone
+    Test-Scenario EID-207 "Mailbox settings forbidden" Error $batchDenied "MailboxSettings.Read"
 
     # Issue 8 #5: XTAP-29 judges the default tenant restrictions the same way XTAP-31 does.
     Test-Scenario XTAP-29 "Default blocks all apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $allApps } } "Enforcement not verified"

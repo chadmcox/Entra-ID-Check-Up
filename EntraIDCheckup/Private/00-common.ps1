@@ -46,6 +46,22 @@ function Invoke-GraphPage {
 }
 
 # Live read of every page. Used for small per-object lookups inside a check.
+# GET many URLs through Graph $batch, 20 per request, instead of one call each. Returns each response (id = the URL's index, status, body).
+# Throttled items (429) are retried; any still throttled after 5 tries are returned as 429.
+function Invoke-GraphBatch {
+    param([string[]]$Uri)
+    for ($start = 0; $start -lt $Uri.Count; $start += 20) {
+        $pending = @($start..([math]::Min($start + 19, $Uri.Count - 1)))
+        foreach ($attempt in 1..5) {
+            $body = @{ requests = @($pending | ForEach-Object { @{ id = "$_"; method = "GET"; url = "/$($Uri[$_])" } }) } | ConvertTo-Json -Depth 5
+            $response = @((Invoke-MgGraphRequest -Method POST -Uri "$script:base/`$batch" -Body $body -ContentType "application/json" -OutputType PSObject).responses)
+            $response | Where-Object { $_.status -ne 429 -or $attempt -eq 5 }
+            $pending = @($response | Where-Object { $_.status -eq 429 } | ForEach-Object { [int]$_.id })
+            if (-not $pending.Count -or $attempt -eq 5) { break }
+            Start-Sleep -Seconds (15 * $attempt)
+        }
+    }
+}
 function Get-GraphItem {
     param([string]$Uri)
     do {

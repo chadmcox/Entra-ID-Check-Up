@@ -33,7 +33,8 @@ function global:Connect-MgGraph {
     Write-Host "MOCK CONNECT environment=$Environment scopes=$($Scopes.Count): $($Scopes -join ',')"
 }
 function global:Invoke-MgGraphRequest {
-    param($Method, $Uri, $OutputType, $Headers)
+    param($Method, $Uri, $OutputType, $Headers, $Body, $ContentType)
+    if ($Method -eq "POST" -and $Uri -like '*/$batch') { return '{"responses":[]}' | ConvertFrom-Json }
     if ($Method -ne "GET") { throw "mock: unexpected method $Method" }
     if ($Uri -notlike "https://graph.example.test/beta/*") { throw "mock: unexpected URI $Uri" }
     $json = switch -regex ($Uri) {

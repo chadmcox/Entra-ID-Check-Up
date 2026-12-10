@@ -37,9 +37,14 @@ Run this file directly to run only this check. The module dot-sources it instead
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-207" @args; return }
 $script:checks["EID-207"] = {
+    # One $batch request per 20 candidates. Users with no mailbox answer 404, which is expected; a 403 with no successes means a missing permission.
     $candidate = @(Get-MemberUser | Where-Object { $_.accountEnabled -and $_.mail -and -not $_.assignedLicenses })
-    $failed = 0
-    $shared = @($candidate | Where-Object { try { (Invoke-GraphPage "users/$($_.id)/mailboxSettings?`$select=userPurpose").userPurpose -eq "shared" } catch { $failed++; $false } })
-    if ($candidate.Count -and $failed -eq $candidate.Count) { throw "Could not read mailbox settings. Check MailboxSettings.Read." }
+    if (-not $candidate.Count) { return New-Result "Pass" "None found." }
+    $response = @(Invoke-GraphBatch @($candidate | ForEach-Object { "users/$($_.id)/mailboxSettings?`$select=userPurpose" }))
+    $ok = @($response | Where-Object { $_.status -eq 200 })
+    if (-not $ok.Count -and @($response | Where-Object { $_.status -in 401, 403 }).Count) { throw "Could not read mailbox settings. Check MailboxSettings.Read." }
+    $unread = @($response | Where-Object { $_.status -ne 200 -and $_.status -ne 404 })
+    $shared = @($ok | Where-Object { $_.body.userPurpose -eq "shared" } | ForEach-Object { $candidate[[int]$_.id] })
+    if ($unread.Count -and -not $shared.Count) { return New-Result "Review" "Couldn't read mailbox settings for $($unread.Count) of $($candidate.Count) users (status $(@($unread.status | Sort-Object -Unique) -join ', '))." }
     Test-None $shared
 }
