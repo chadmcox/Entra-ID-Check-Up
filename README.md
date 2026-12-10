@@ -60,6 +60,7 @@ Every item has a plain title, why it matters, the action to take and a Microsoft
 | `EntraIDCheckup/Checks/<object>` | One file per check |
 | `EntraIDCheckup/catalog.csv` | ID, severity, title, description, action, Microsoft Learn reference, baselines, Graph scopes |
 | `tests/Test-MockRun.ps1` | Run in a new session; uses fake Graph data and no sign-in |
+| `tests/Test-CheckLogic.ps1` | Run in a new session; checks the status and evidence of the changed checks (EID-065, 066, 068, 061, 197, XTAP-31 and the Conditional Access report-only note) against small fake scenarios |
 
 ## Related
 

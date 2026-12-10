@@ -59,7 +59,19 @@ function Get-Setting {
 function Get-PimRule {
     param($RuleId, [string[]]$RoleId = @($script:criticalRoles.Keys))
     Get-Data pim | Where-Object { $_.roleDefinitionId -in $RoleId } |
-        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } },
+        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } }, roleDefinitionId, policyId,
                       @{ n = "rule"; e = { $_.policy.rules | Where-Object { $_.id -eq $RuleId } } }
+}
+function Get-ApproverCount {
+    param($Approver)
+    # Distinct users who can approve: single users plus the direct user members of approver groups.
+    # Service principals and nested groups can't approve, and a user listed twice is one approver.
+    # The groupmembers dataset returns up to 20 members per group, enough to tell if there are two.
+    $group = @(Get-Data groupmembers)
+    @($Approver | ForEach-Object {
+        $id = $_.groupId
+        if ($_.userId) { $_.userId }
+        elseif ($id) { ($group | Where-Object { $_.id -eq $id }).members | Where-Object { -not $_.'@odata.type' -or $_.'@odata.type' -match "user$" } | ForEach-Object { $_.id } }
+    } | Sort-Object -Unique).Count
 }
 function Test-License { param($Plan) [bool](Get-Data skus | ForEach-Object { $_.servicePlans } | Where-Object { $_.servicePlanName -match $Plan }) }

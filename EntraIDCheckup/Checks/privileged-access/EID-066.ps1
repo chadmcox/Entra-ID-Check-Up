@@ -19,12 +19,12 @@ and (iii) to indemnify, hold harmless, and defend Us and Our suppliers from and
 against any claims or lawsuits, including attorneys` fees, that arise or result
 from the use or distribution of the Sample Code..
 .description
-Require approval for the most powerful roles.
+Require approval to activate every critical role.
 url: https://learn.microsoft.com/entra/id-governance/privileged-identity-management/pim-how-to-change-default-settings
 #>
 <#
 .SYNOPSIS
-Require approval for the most powerful roles (EID-066)
+Require approval to activate every critical role (EID-066)
 .DESCRIPTION
 Approval stops one compromised account from silently activating top privilege.
 .NOTES
@@ -36,4 +36,5 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-066.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-066" @args; return }
-$script:checks["EID-066"] = { Test-None (Get-PimRule "Approval_EndUser_Assignment" @($script:globalAdmin, "e8611ab8-c189-46e8-94e1-60213ab1f814") | Where-Object { -not $_.rule.setting.isApprovalRequired }) }
+# Every critical role, from the Approval_EndUser_Assignment rule of that role's own policy. A missing rule counts as no approval.
+$script:checks["EID-066"] = { Test-None (Get-PimRule "Approval_EndUser_Assignment" | Where-Object { -not $_.rule.setting.isApprovalRequired } | ForEach-Object { "$($_.displayName) (role $($_.roleDefinitionId), policy $($_.policyId))" }) }

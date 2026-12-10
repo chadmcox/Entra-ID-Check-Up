@@ -33,10 +33,16 @@ function Test-Strong { param($p) $p.grantControls.authenticationStrength.id -eq 
 function Test-NoRisk { param($p) -not $p.conditions.signInRiskLevels -and -not $p.conditions.userRiskLevels }
 function Test-NoLocationExclusion { param($p) -not $p.conditions.locations.excludeLocations }
 function Test-Guest { param($p) (Test-AllUsers $p) -or $p.conditions.users.includeGuestsOrExternalUsers -or ($p.conditions.users.includeUsers -contains "GuestsOrExternalUsers") }
+# On a Fail, name report-only policies that would have matched, so the fix is to turn one on rather than build a new one.
+function Get-ReportOnlyNote {
+    param([scriptblock]$Match)
+    $ro = @(Get-Data ca | Where-Object { $_.state -eq "enabledForReportingButNotEnforced" } | Where-Object $Match)
+    if ($ro.Count) { " Exists but report-only: $(@($ro | ForEach-Object { "$($_.displayName) ($($_.id))" }) -join '; ')." }
+}
 function Test-Policy {
     param([scriptblock]$Match, [string]$Missing = "No enabled policy matches.")
     $found = @(Get-Policy | Where-Object $Match)
-    if ($found.Count) { New-Result "Pass" "Matched $(Format-Item $found). Review exclusions." } else { New-Result "Fail" $Missing }
+    if ($found.Count) { New-Result "Pass" "Matched $(Format-Item $found). Review exclusions." } else { New-Result "Fail" "$Missing$(Get-ReportOnlyNote $Match)" }
 }
 function Get-ExclusionGroup {
     $ids = Get-Policy | ForEach-Object { $_.conditions.users.excludeGroups } | Sort-Object -Unique
@@ -49,5 +55,5 @@ function Test-RoleCoverage {
         $role = $_
         -not ($found | Where-Object { (Test-AllUsers $_) -or $_.conditions.users.includeRoles -contains $role })
     } | ForEach-Object { $script:criticalRoles[$_] }
-    if (@($uncovered).Count) { New-Result "Fail" "Roles not covered $(Format-Item @($uncovered))" } else { New-Result "Pass" "All critical roles covered. Review exclusions." }
+    if (@($uncovered).Count) { New-Result "Fail" "Roles not covered $(Format-Item @($uncovered)).$(Get-ReportOnlyNote $Match)" } else { New-Result "Pass" "All critical roles covered. Review exclusions." }
 }
