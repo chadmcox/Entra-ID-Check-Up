@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/id-governance/access-reviews-overview
 .SYNOPSIS
 Review admin role holders regularly (EID-198)
 .DESCRIPTION
-Role access accumulates over time.
+Role access accumulates over time. This needs a recurring access review that names each critical role.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: AccessReview.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,8 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-198.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-198" @args; return }
-$script:checks["EID-198"] = { $text = ConvertTo-Json -InputObject @(Get-Data reviews) -Depth 12; Test-None ($script:criticalRoles.Keys | Where-Object { $text -notmatch $_ } | ForEach-Object { $script:criticalRoles[$_] }) }
+$script:checks["EID-198"] = {
+    # A recurring, unfinished review whose scope names the role.
+    $review = @(Get-Data reviews | Where-Object { $_.settings.recurrence.pattern.type -and $_.status -ne "Completed" })
+    Test-None ($script:criticalRoles.Keys | Where-Object { $role = $_; -not ($review | Where-Object { (ConvertTo-Json -InputObject @($_.scope, $_.instanceEnumerationScope) -Depth 10 -Compress) -match $role }) } | ForEach-Object { $script:criticalRoles[$_] })
+}

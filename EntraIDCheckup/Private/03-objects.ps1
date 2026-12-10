@@ -34,13 +34,25 @@ function Get-Grant {
     Get-Data grants | Where-Object { $_.clientId -in $ids -and (-not $Scope -or $_.scope -match $Scope) -and (-not $ConsentType -or $_.consentType -eq $ConsentType) }
 }
 function Get-SpName { param($Ids) Get-Data sps | Where-Object { $_.id -in $Ids } }
-# Application permissions granted on Microsoft Graph, by permission name.
+# Application permissions granted on a resource (Microsoft Graph by default), by permission name.
 function Get-GraphAppRole {
-    param([string]$Permission)
-    if (-not $script:graphSp) { $script:graphSp = Invoke-GraphPage "servicePrincipals(appId='$script:graphAppId')?`$select=id,appRoles" }
-    if (-not $script:graphAssigned) { $script:graphAssigned = @(Get-GraphItem "servicePrincipals/$($script:graphSp.id)/appRoleAssignedTo?`$top=999") }
-    $ids = @($script:graphSp.appRoles | Where-Object { $_.value -match $Permission }).id
-    $script:graphAssigned | Where-Object { $_.appRoleId -in $ids }
+    param([string]$Permission, [string]$ResourceAppId = $script:graphAppId)
+    if (-not $script:resourceSp.ContainsKey($ResourceAppId)) {
+        $sp = try { Invoke-GraphPage "servicePrincipals(appId='$ResourceAppId')?`$select=id,appRoles" } catch { $null }   # not every tenant has every resource
+        $script:resourceSp[$ResourceAppId] = $sp
+        $script:resourceAssigned[$ResourceAppId] = if ($sp) { @(Get-GraphItem "servicePrincipals/$($sp.id)/appRoleAssignedTo?`$top=999") } else { @() }
+    }
+    $ids = @($script:resourceSp[$ResourceAppId].appRoles | Where-Object { $_.value -match $Permission }).id
+    $script:resourceAssigned[$ResourceAppId] | Where-Object { $_.appRoleId -in $ids }
+}
+# Apps holding a Graph permission, their owners, and users in roles that can do the same thing.
+function Get-PathHolder {
+    param([string]$Permission, [string[]]$RoleId)
+    $sp = @(Get-SpName (Get-GraphAppRole $Permission).principalId)
+    @($sp) + @($sp | ForEach-Object {
+        $app = $_
+        Get-GraphItem "servicePrincipals/$($app.id)/owners?`$select=id,displayName,userPrincipalName" | ForEach-Object { "owner of $($app.displayName): $(if ($_.userPrincipalName) { $_.userPrincipalName } else { $_.displayName })" }
+    }) + @(Get-RoleUser $RoleId | ForEach-Object { "role member: $($_.userPrincipalName)" })
 }
 function Get-MemberUser { Get-Data usersbasic | Where-Object { $_.userType -eq "Member" } }
 function Get-SignInUser { Get-Data users }   # signInActivity needs Entra ID P1; without it these checks report Error

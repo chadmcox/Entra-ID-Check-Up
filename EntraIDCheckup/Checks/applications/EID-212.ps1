@@ -26,14 +26,14 @@ url: https://learn.microsoft.com/entra/architecture/security-operations-applicat
 .SYNOPSIS
 Limit apps that can change group membership (EID-212)
 .DESCRIPTION
-Group changes can grant access and roles.
+Group changes can grant access and roles. This lists those apps, their owners and members of roles that can do the same.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: Application.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: Application.Read.All GroupMember.Read.All RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory User.Read.All User.ReadBasic.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-212.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-212" @args; return }
-$script:checks["EID-212"] = { Test-None (Get-SpName (Get-GraphAppRole "^(Group|GroupMember)\.ReadWrite\.All$").principalId) "Review" }
+$script:checks["EID-212"] = { Test-None (Get-PathHolder "^(Group|GroupMember)\.ReadWrite\.All$" "810a2642-a034-447f-a5e8-41beaa378541", "11451d60-acb2-45eb-a7d6-43d0f0125c13", "45d8d3c5-c802-45c6-b32a-1d70b5e1e86e", "744ec460-397e-42ad-a462-8b3f9747a02c", "b5a8dcf3-09d5-43a9-a639-8e29ef291470", "fdd7a751-b60b-444a-984c-02652fe8fa1c", "69091246-20e8-4a56-aa4d-066075b2a7a8", "f28a1f50-f6e7-4571-818b-6a12f2af6b6c", "29232cdf-9323-42fd-ade2-1d097af3e4de", "9360feb5-f418-4baa-8175-e2a00bac4301", "fe930be7-5e62-47db-91af-98c3a49a38b1", "62e90394-69f5-4237-9190-012177145e10") "Review" }

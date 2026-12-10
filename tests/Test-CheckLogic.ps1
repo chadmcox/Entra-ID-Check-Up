@@ -22,7 +22,7 @@ from the use or distribution of the Sample Code..
 Runs the changed checks against small fake Graph scenarios and checks each status; no sign-in.
 url: Microsoft Graph authentication commands - https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
 #>
-# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31 and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
+# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
 # All IDs are placeholders, except Microsoft's built-in role template IDs and the Microsoft accounts tenant ID, which are the same in every tenant.
 # Run in a new PowerShell session: .\tests\Test-CheckLogic.ps1
 param([string]$ModulePath = (Join-Path $PSScriptRoot "../EntraIDCheckup"))
@@ -44,11 +44,11 @@ $pra = "e8611ab8-c189-46e8-94e1-60213ab1f814"
 $msa = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 function Test-Scenario {
-    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data, [string]$EvidenceMatch = ".")
+    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data, [string]$EvidenceMatch = ".", [string[]]$Emergency = @())
     $global:fake = [ordered]@{}
     $Data.GetEnumerator() | ForEach-Object { $global:fake[$_.Key] = $_.Value }
     $run = Join-Path $root "$CheckId-$($Name -replace '\W', '-')"
-    Invoke-EntraIDCheckup -Environment Global -RunPath $run -CheckId $CheckId *> $null
+    Invoke-EntraIDCheckup -Environment Global -RunPath $run -CheckId $CheckId -EmergencyAccountId $Emergency *> $null
     $row = Import-Csv (Join-Path $run "results.csv") | Where-Object Id -eq $CheckId
     $Name | Select-Object @{ n = "Check"; e = { $CheckId } }, @{ n = "Scenario"; e = { $_ } }, @{ n = "Expected"; e = { $Expected } },
         @{ n = "Actual"; e = { $row.Status } }, @{ n = "Result"; e = { if ($row.Status -eq $Expected -and $row.Evidence -match $EvidenceMatch) { "PASS" } else { "FAIL" } } }, @{ n = "Evidence"; e = { $row.Evidence } }
@@ -131,6 +131,46 @@ $results = @(
     Test-Scenario XTAP-31 "No entry, default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
     Test-Scenario XTAP-31 "Entry blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr blocked blocked $someApps }) }
     Test-Scenario XTAP-31 "Entry allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps }; $partners = ConvertTo-Page @(@{ tenantId = $msa; tenantRestrictions = New-Tr allowed allowed $someApps }) }
+    # Risk detections: EID-050 takes what EID-051 to EID-055 and EID-052 don't.
+    $det = @{ 'riskDetections' = ConvertTo-Page @(@{ riskEventType = "anonymizedIPAddress"; userPrincipalName = "anon@contoso.example" }, @{ riskEventType = "unlikelyTravel"; userPrincipalName = "travel@contoso.example" }) }
+    Test-Scenario EID-050 "Anonymous IP stays in EID-050" Fail $det "anon@"
+    Test-Scenario EID-051 "Impossible travel" Fail $det "travel@"
+    Test-Scenario EID-053 "No malware detections" Pass $det
+
+    # EID-041 and EID-042: apps consented to by one user, or by several.
+    $apps = @{ 'servicePrincipals\?\$select=id,appId' = ConvertTo-Page @(@{ id = "sp1"; appId = "a1"; displayName = "App One"; servicePrincipalType = "Application"; appOwnerOrganizationId = "00000000-0000-0000-0000-0000000000b1" }, @{ id = "sp2"; appId = "a2"; displayName = "App Two"; servicePrincipalType = "Application"; appOwnerOrganizationId = "00000000-0000-0000-0000-0000000000b1" })
+        'oauth2PermissionGrants' = ConvertTo-Page @(@{ clientId = "sp1"; consentType = "Principal"; principalId = "u1"; scope = "User.Read" }, @{ clientId = "sp2"; consentType = "Principal"; principalId = "u1"; scope = "User.Read" }, @{ clientId = "sp2"; consentType = "Principal"; principalId = "u2"; scope = "User.Read" }) }
+    Test-Scenario EID-041 "One consenting user" Review $apps "App One"
+    Test-Scenario EID-042 "Several consenting users" Review $apps "App Two"
+
+    # EID-118: an emergency account excluded through a group counts.
+    $ea = "00000000-0000-0000-0000-0000000000e1"
+    Test-Scenario EID-118 "Excluded through a group" Pass @{ 'conditionalAccess/policies' = New-CaPolicy -ExcludeGroup "g1"; 'groups/g1/transitiveMembers' = ConvertTo-Page @(@{ id = $ea }) } -Emergency $ea
+    Test-Scenario EID-118 "Not in the excluded group" Review @{ 'conditionalAccess/policies' = New-CaPolicy -ExcludeGroup "g1"; 'groups/g1/transitiveMembers' = ConvertTo-Page @(@{ id = "someone-else" }) } -Emergency $ea
+
+    # Conditional Access shapes.
+    function New-Ca { param($Users = @("All"), $Roles = @(), $Apps = @("All"), $Grant = @("block"), $ClientApp = @("all"), $SignInRisk = @(), $ExcludeGroup = @(), $UserAction = @())
+        ConvertTo-Page @(@{ id = "ca"; displayName = "Policy"; state = "enabled"; conditions = @{ users = @{ includeUsers = $Users; includeRoles = $Roles; excludeGroups = $ExcludeGroup }; applications = @{ includeApplications = $Apps; includeUserActions = $UserAction }; clientAppTypes = $ClientApp; signInRiskLevels = $SignInRisk }; grantControls = @{ builtInControls = $Grant } }) }
+    Test-Scenario EID-119 "Block policy with no exclusion" Fail @{ 'conditionalAccess/policies' = New-Ca }
+    Test-Scenario EID-119 "Block policy with an excluded group" Pass @{ 'conditionalAccess/policies' = New-Ca -ExcludeGroup @("g1") }
+    Test-Scenario EID-177 "Legacy block for all users" Pass @{ 'conditionalAccess/policies' = New-Ca -ClientApp @("other", "exchangeActiveSync") }
+    Test-Scenario EID-177 "Legacy block for Global Administrator only" Fail @{ 'conditionalAccess/policies' = New-Ca -Users @() -Roles @($ga) -ClientApp @("other") } "Privileged Role Administrator"
+    Test-Scenario EID-183 "High risk only" Fail @{ 'conditionalAccess/policies' = New-Ca -Apps @() -UserAction @("urn:user:registersecurityinfo") -SignInRisk @("high") }
+    Test-Scenario EID-183 "High and medium risk" Pass @{ 'conditionalAccess/policies' = New-Ca -Apps @() -UserAction @("urn:user:registersecurityinfo") -SignInRisk @("high", "medium") }
+    Test-Scenario EID-209 "MFA only" Fail @{ 'conditionalAccess/policies' = New-Ca -Grant @("mfa") } "no compliant-device policy"
+    Test-Scenario EID-209 "MFA and compliant device for all apps" Pass @{ 'conditionalAccess/policies' = ConvertTo-Json -Depth 12 -InputObject @{ value = @((New-Ca -Grant @("mfa") | ConvertFrom-Json).value[0], (New-Ca -Grant @("compliantDevice") | ConvertFrom-Json).value[0]) } }
+
+    # EID-184: each critical-role user needs a license with the P2 plan left on.
+    $p2 = @{ 'roleManagement/directory/roleAssignments' = ConvertTo-Page @(@{ roleDefinitionId = $ga; principalId = "u1"; principal = @{ '@odata.type' = "#microsoft.graph.user"; id = "u1" } })
+        'subscribedSkus' = ConvertTo-Page @(@{ skuId = "sku-p2"; servicePlans = @(@{ servicePlanName = "AAD_PREMIUM_P2"; servicePlanId = "plan-p2" }) }) }
+    $withP2 = $p2.Clone(); $withP2['imAddresses'] = ConvertTo-Page @(@{ id = "u1"; userPrincipalName = "admin@contoso.example"; assignedLicenses = @(@{ skuId = "sku-p2"; disabledPlans = @() }) })
+    $planOff = $p2.Clone(); $planOff['imAddresses'] = ConvertTo-Page @(@{ id = "u1"; userPrincipalName = "admin@contoso.example"; assignedLicenses = @(@{ skuId = "sku-p2"; disabledPlans = @("plan-p2") }) })
+    Test-Scenario EID-184 "Admin has P2" Pass $withP2
+    Test-Scenario EID-184 "P2 plan turned off" Fail $planOff "admin@"
+    # EID-205: cloud exclusion groups that are role-assignable.
+    $exGroup = { param($Assignable) @{ 'conditionalAccess/policies' = New-CaPolicy -ExcludeGroup "g1"; 'groups\?\$select=id,displayName' = ConvertTo-Page @(@{ id = "g1"; displayName = "CA exclusions"; securityEnabled = $true; groupTypes = @(); isAssignableToRole = $Assignable }) } }
+    Test-Scenario EID-205 "Role-assignable exclusion group" Review (& $exGroup $true) "CA exclusions"
+    Test-Scenario EID-205 "Ordinary exclusion group" Pass (& $exGroup $false)
 )
 "scenarios=$($results.Count)"
 $results | Select-Object Check, Scenario, Expected, Actual, Result | Format-Table -AutoSize | Out-String -Width 200 | Write-Output

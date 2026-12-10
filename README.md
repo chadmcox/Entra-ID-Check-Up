@@ -19,7 +19,7 @@ The run folder holds tenant data. Protect it and delete it when finished.
 
 ## What's included
 
-274 items: 234 automated, the rest report `Manual`.
+291 items: 253 automated, the rest report `Manual`.
 
 | Prefix | Area |
 | --- | --- |

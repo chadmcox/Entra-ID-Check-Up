@@ -117,8 +117,10 @@ function Invoke-EntraIDCheckup {
     $script:base = "$graph/beta"
     $script:cache = @{}
     $script:failure = @{}
-    $script:graphSp = $null
-    $script:graphAssigned = $null
+    $script:resourceSp = @{}
+    $script:resourceAssigned = @{}
+    $script:groupUsers = @{}
+    $script:roleName = $null
     $script:checks = @{}
     $files | ForEach-Object { . $_.FullName }
 

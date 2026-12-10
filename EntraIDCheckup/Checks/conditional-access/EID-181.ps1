@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-181.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-181" @args; return }
-$script:checks["EID-181"] = { Test-Policy { (Test-AllUsers $_) -and (Test-AllApps $_) -and $_.conditions.userRiskLevels -contains "high" -and ((Test-Grant $_ "block") -or (Test-Grant $_ "passwordChange") -or (Test-Grant $_ "riskRemediation")) } }
+$script:checks["EID-181"] = { Test-Policy { (Test-AllUsers $_) -and (Test-AllApps $_) -and $_.conditions.userRiskLevels -contains "high" -and ((Test-Grant $_ "block") -or (((Test-Grant $_ "passwordChange") -or (Test-Grant $_ "riskRemediation")) -and $_.sessionControls.signInFrequency.frequencyInterval -eq "everyTime")) } }

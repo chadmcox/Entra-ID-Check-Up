@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/graph/permissions-selected-overview
 .SYNOPSIS
 Limit apps with access to every file and site (EID-142)
 .DESCRIPTION
-Application file permissions reach all content without a signed-in user.
+Application file permissions reach all content without a signed-in user. This checks Microsoft Graph and SharePoint Online, and leaves out Sites.Selected.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Application.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-142.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-142" @args; return }
-$script:checks["EID-142"] = { Test-None (Get-SpName (Get-GraphAppRole "^(Sites|Files)\.").principalId) "Review" }
+$script:checks["EID-142"] = { Test-None (Get-SpName @(@(Get-GraphAppRole "^(Sites|Files)\.(?!Selected)") + @(Get-GraphAppRole "^Sites\.(?!Selected)" "00000003-0000-0ff1-ce00-000000000000")).principalId) "Review" }

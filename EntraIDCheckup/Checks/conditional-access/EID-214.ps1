@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/conditional-access/agent-id
 .SYNOPSIS
 Block high-risk agents (EID-214)
 .DESCRIPTION
-A compromised agent acts without a person watching.
+A compromised agent acts without a person watching. This needs an enabled policy that blocks high-risk agents on all resources.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-214.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-214" @args; return }
-$script:checks["EID-214"] = { Test-Policy { $_.conditions.agentIdRiskLevels -match "high" -and (Test-Grant $_ "block") } "No policy with agent risk high and block found. Verify in the portal." }
+$script:checks["EID-214"] = { Test-Policy { $_.conditions.agentIdRiskLevels -match "high" -and (Test-Grant $_ "block") -and (Test-AllApps $_) } "No enabled policy blocks high-risk agents on all resources. Agent users need a policy of their own; confirm both in the portal." }

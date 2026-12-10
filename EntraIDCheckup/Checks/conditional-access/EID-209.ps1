@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/copilot/plan/security-microsoft-copilot
 .SYNOPSIS
 Protect Copilot with MFA and device compliance (EID-209)
 .DESCRIPTION
-Copilot can surface anything the user can reach.
+Copilot can surface anything the user can reach. This checks MFA and compliant-device policies reach Microsoft 365 Copilot and Security Copilot.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,13 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-209.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-209" @args; return }
-$script:checks["EID-209"] = { New-Result "Review" "Confirm MFA and compliant device policies reach the Copilot apps in use. $(@(Get-Policy | Where-Object { (Test-AllUsers $_) -and (Test-AllApps $_) -and (Test-Grant $_ 'compliantDevice') }).Count) all-user, all-app compliant-device policies found." }
+$script:checks["EID-209"] = {
+    # App IDs from the original assessment.
+    $copilot = [ordered]@{ "fb8d773d-7ef8-4ec0-a117-179f88add510" = "Microsoft 365 Copilot"; "bb5ffd56-39eb-458c-a53a-775ba21277da" = "Security Copilot" }
+    Test-None ($copilot.Keys | ForEach-Object {
+        $app = $_
+        $reach = @(Get-Policy | Where-Object { (Test-AllUsers $_) -and (Test-NoLocationExclusion $_) -and ((Test-AllApps $_) -or $_.conditions.applications.includeApplications -contains $app) -and $_.conditions.applications.excludeApplications -notcontains $app })
+        if (-not ($reach | Where-Object { Test-Mfa $_ })) { "$($copilot[$app]): no MFA policy" }
+        if (-not ($reach | Where-Object { Test-Grant $_ "compliantDevice" })) { "$($copilot[$app]): no compliant-device policy" }
+    })
+}

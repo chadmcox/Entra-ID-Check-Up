@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-043.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-043" @args; return }
-$script:checks["EID-043"] = { Test-None (Get-SpName (Get-Grant -Scope "AppRoleAssignment\.ReadWrite\.All|RoleManagement\.ReadWrite|Directory\.ReadWrite\.All|Directory\.AccessAsUser\.All|Application\.ReadWrite\.All|Mail\.(Read|Send)").clientId) "Review" }
+$script:checks["EID-043"] = { Test-None (Get-SpName (Get-Grant -Scope "(^| )(AppRoleAssignment\.ReadWrite\.All|RoleManagement\.ReadWrite\.Directory|User\.Read\.All|Group\.ReadWrite\.All|Directory\.ReadWrite\.All|Directory\.AccessAsUser\.All|Policy\.ReadWrite\.ConditionalAccess|PrivilegedAccess\.ReadWrite\.AzureAD|Member\.Read\.Hidden|Application\.ReadWrite\.All|user_impersonation|Mail\.(Read|ReadWrite|Send))( |$)").clientId) "Review" }

@@ -26,10 +26,10 @@ url: https://learn.microsoft.com/entra/identity/role-based-access-control/securi
 .SYNOPSIS
 Exclude emergency accounts from blocking policies (EID-118)
 .DESCRIPTION
-A mistaken policy or outage could otherwise lock out every admin. Needs -EmergencyAccountId.
+A mistaken policy or outage could otherwise lock out every admin. Needs -EmergencyAccountId. Exclusion through a group counts.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: Policy.Read.All GroupMember.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
@@ -38,5 +38,10 @@ Run this file directly to run only this check. The module dot-sources it instead
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-118" @args; return }
 $script:checks["EID-118"] = {
     if (-not $EmergencyAccountId.Count) { return New-Result "Skipped" "Provide -EmergencyAccountId." }
-    Test-None (Get-Policy | Where-Object { $p = $_; ((Test-AllUsers $p) -or (Test-Grant $p "block")) -and ($EmergencyAccountId | Where-Object { $p.conditions.users.excludeUsers -notcontains $_ }) }) "Review"
+    # Excluded directly or through a group (nested groups count).
+    Test-None (Get-Policy | Where-Object {
+        $p = $_
+        $excluded = @($p.conditions.users.excludeUsers) + @($p.conditions.users.excludeGroups | ForEach-Object { Get-GroupUserId $_ })
+        ((Test-AllUsers $p) -or (Test-Grant $p "block")) -and ($EmergencyAccountId | Where-Object { $_ -notin $excluded })
+    }) "Review"
 }

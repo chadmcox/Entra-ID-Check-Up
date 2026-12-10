@@ -26,14 +26,14 @@ url: https://learn.microsoft.com/entra/identity/role-based-access-control/best-p
 .SYNOPSIS
 Limit how many people are eligible for each role (EID-062)
 .DESCRIPTION
-Eligibility is access waiting to be activated. This flags critical roles with more than 10 eligible principals.
+Eligibility is access waiting to be activated. This flags any role with more than 10 eligible principals.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: RoleEligibilitySchedule.Read.Directory; plus Organization.Read.All to identify the tenant
+Graph scopes: RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-062.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-062" @args; return }
-$script:checks["EID-062"] = { Test-None (Get-Data eligible | Group-Object roleDefinitionId | Where-Object { $script:criticalRoles.Contains($_.Name) -and $_.Count -gt 10 } | ForEach-Object { "$($script:criticalRoles[$_.Name])=$($_.Count)" }) "Review" }
+$script:checks["EID-062"] = { $name = Get-RoleName; Test-None (Get-Data eligible | Group-Object roleDefinitionId | Where-Object { $_.Count -gt 10 } | ForEach-Object { "$(if ($name[$_.Name]) { $name[$_.Name] } else { $_.Name })=$($_.Count)" }) "Review" }

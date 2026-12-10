@@ -26,14 +26,20 @@ url: https://learn.microsoft.com/entra/architecture/security-operations-user-acc
 .SYNOPSIS
 Block sign-in on shared mailbox accounts (EID-207)
 .DESCRIPTION
-A shared mailbox account with a password is an unmonitored way in. Compare the list with Exchange.
+A shared mailbox account with a password is an unmonitored way in. This lists enabled accounts whose mailbox is a shared mailbox.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: User.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: User.Read.All MailboxSettings.Read; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-207.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-207" @args; return }
-$script:checks["EID-207"] = { New-Result "Review" "$(@(Get-MemberUser | Where-Object { $_.accountEnabled -and $_.mail -and -not $_.assignedLicenses }).Count) enabled, unlicensed accounts with mail. Compare with the shared mailbox list in Exchange." }
+$script:checks["EID-207"] = {
+    $candidate = @(Get-MemberUser | Where-Object { $_.accountEnabled -and $_.mail -and -not $_.assignedLicenses })
+    $failed = 0
+    $shared = @($candidate | Where-Object { try { (Invoke-GraphPage "users/$($_.id)/mailboxSettings?`$select=userPurpose").userPurpose -eq "shared" } catch { $failed++; $false } })
+    if ($candidate.Count -and $failed -eq $candidate.Count) { throw "Could not read mailbox settings. Check MailboxSettings.Read." }
+    Test-None $shared
+}

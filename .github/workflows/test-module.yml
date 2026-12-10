@@ -38,4 +38,4 @@ jobs:
           $output = & ./tests/Test-MockRun.ps1 *>&1 | Out-String
           $output
           if ($output -match 'CODE ERROR') { Write-Error 'A check hit a code error.'; exit 1 }
-          if ($output -notmatch 'catalog=274 .* results=274') { Write-Error 'Expected 274 results.'; exit 1 }
+          if ($output -notmatch 'catalog=291 .* results=291') { Write-Error 'Expected 291 results.'; exit 1 }
