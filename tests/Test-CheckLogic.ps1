@@ -22,7 +22,7 @@ from the use or distribution of the Sample Code..
 Runs the changed checks against small fake Graph scenarios and checks each status; no sign-in.
 url: Microsoft Graph authentication commands - https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
 #>
-# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
+# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the issue 8 fixes (EID-001, XTAP-15, XTAP-29), the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
 # All IDs are placeholders, except Microsoft's built-in role template IDs and the Microsoft accounts tenant ID, which are the same in every tenant.
 # Run in a new PowerShell session: .\tests\Test-CheckLogic.ps1
 param([string]$ModulePath = (Join-Path $PSScriptRoot "../EntraIDCheckup"))
@@ -171,6 +171,36 @@ $results = @(
     $exGroup = { param($Assignable) @{ 'conditionalAccess/policies' = New-CaPolicy -ExcludeGroup "g1"; 'groups\?\$select=id,displayName' = ConvertTo-Page @(@{ id = "g1"; displayName = "CA exclusions"; securityEnabled = $true; groupTypes = @(); isAssignableToRole = $Assignable }) } }
     Test-Scenario EID-205 "Role-assignable exclusion group" Review (& $exGroup $true) "CA exclusions"
     Test-Scenario EID-205 "Ordinary exclusion group" Pass (& $exGroup $false)
+
+    # Issue 8 #3: a role excluded from an All users policy is not covered.
+    $strong = @{ authenticationStrength = @{ id = "00000000-0000-0000-0000-000000000004" } }
+    function New-AdminCa { param($ExcludeRoles = @()) ConvertTo-Page @(@{ id = "ca-adm"; displayName = "Admins phishing-resistant"; state = "enabled"; conditions = @{ users = @{ includeUsers = @("All"); excludeRoles = $ExcludeRoles }; applications = @{ includeApplications = @("All") } }; grantControls = $strong }) }
+    Test-Scenario EID-001 "All users, no role excluded" Pass @{ 'conditionalAccess/policies' = New-AdminCa }
+    Test-Scenario EID-001 "All users, Global Administrator excluded" Fail @{ 'conditionalAccess/policies' = New-AdminCa -ExcludeRoles @($ga) } "Global Administrator"
+
+    # Issue 8 #6: guests excluded from an All users policy are not covered; a partial type list is Review.
+    $allTypes = "internalGuest,b2bCollaborationGuest,b2bCollaborationMember,b2bDirectConnectUser,otherExternalUser,serviceProvider"
+    function New-GuestCa { param($Users = @{ includeUsers = @("All") }) ConvertTo-Page @(@{ id = "ca-g"; displayName = "Guests MFA"; state = "enabled"; conditions = @{ users = $Users; applications = @{ includeApplications = @("All") } }; grantControls = @{ builtInControls = @("mfa") } }) }
+    Test-Scenario XTAP-15 "All users, guests not excluded" Pass @{ 'conditionalAccess/policies' = New-GuestCa }
+    Test-Scenario XTAP-15 "All users, every external type excluded" Fail @{ 'conditionalAccess/policies' = New-GuestCa @{ includeUsers = @("All"); excludeGuestsOrExternalUsers = @{ guestOrExternalUserTypes = $allTypes; externalTenants = @{ membershipKind = "all" } } } }
+    Test-Scenario XTAP-15 "All users, GuestsOrExternalUsers excluded" Fail @{ 'conditionalAccess/policies' = New-GuestCa @{ includeUsers = @("All"); excludeUsers = @("GuestsOrExternalUsers") } }
+    Test-Scenario XTAP-15 "B2B collaboration guests only" Review @{ 'conditionalAccess/policies' = New-GuestCa @{ includeGuestsOrExternalUsers = @{ guestOrExternalUserTypes = "b2bCollaborationGuest"; externalTenants = @{ membershipKind = "all" } } } } "covers b2bCollaborationGuest"
+    Test-Scenario XTAP-15 "Both B2B collaboration types, all tenants" Pass @{ 'conditionalAccess/policies' = New-GuestCa @{ includeGuestsOrExternalUsers = @{ guestOrExternalUserTypes = "b2bCollaborationGuest,b2bCollaborationMember"; externalTenants = @{ membershipKind = "all" } } } }
+    Test-Scenario XTAP-15 "Both types, some tenants only" Review @{ 'conditionalAccess/policies' = New-GuestCa @{ includeGuestsOrExternalUsers = @{ guestOrExternalUserTypes = "b2bCollaborationGuest,b2bCollaborationMember"; externalTenants = @{ membershipKind = "enumerated"; members = @("00000000-0000-0000-0000-0000000000c1") } } } } "some external tenants"
+
+    # Issue 8 #4: the authentication context policy must reach eligible users.
+    $ctxPim = ConvertTo-Page @(New-PimPolicy $ga -ContextClaim "c1")
+    function New-CtxCa { param($Users) ConvertTo-Page @(@{ id = "ca-ctx"; displayName = "Context MFA"; state = "enabled"; conditions = @{ users = $Users; applications = @{ includeApplications = @(); includeAuthenticationContextClassReferences = @("c1") } }; grantControls = @{ builtInControls = @("mfa") } }) }
+    $eligibleGa = ConvertTo-Page @(@{ roleDefinitionId = $ga; principalId = "u-elig"; principal = @{ '@odata.type' = "#microsoft.graph.user"; id = "u-elig" } })
+    Test-Scenario EID-065 "Context policy targets roles only" Fail @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeRoles = @($ga) } } "directory roles only"
+    Test-Scenario EID-065 "Context policy excludes a group with an eligible user" Fail @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeUsers = @("All"); excludeGroups = @("g-ex") }; 'roleEligibilityScheduleInstances' = $eligibleGa; 'groups/g-ex/transitiveMembers' = ConvertTo-Page @(@{ id = "u-elig" }) } "excludes an eligible user"
+    Test-Scenario EID-065 "Context policy excludes someone not eligible" Pass @{ 'roleManagementPolicyAssignments' = $ctxPim; 'conditionalAccess/policies' = New-CtxCa @{ includeUsers = @("All"); excludeUsers = @("u-other") }; 'roleEligibilityScheduleInstances' = $eligibleGa }
+
+    # Issue 8 #5: XTAP-29 judges the default tenant restrictions the same way XTAP-31 does.
+    Test-Scenario XTAP-29 "Default blocks all apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $allApps } } "Enforcement not verified"
+    Test-Scenario XTAP-29 "Default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
+    Test-Scenario XTAP-29 "Default blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $someApps } }
+    Test-Scenario XTAP-29 "Default allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $someApps } }
 )
 "scenarios=$($results.Count)"
 $results | Select-Object Check, Scenario, Expected, Actual, Result | Format-Table -AutoSize | Out-String -Width 200 | Write-Output

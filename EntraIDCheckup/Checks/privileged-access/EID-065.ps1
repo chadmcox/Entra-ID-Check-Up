@@ -39,16 +39,39 @@ if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRo
 $script:checks["EID-065"] = {
     # Per role: MFA on activation, or an authentication context that an enabled Conditional Access policy enforces with MFA.
     # PIM falls back to MFA only when no Conditional Access policy targets the context; a disabled or report-only policy turns the fallback off.
+    # The context policy must reach the people who activate: a policy scoped to directory roles doesn't apply (the user has no role yet),
+    # and a policy that excludes an eligible user leaves that user without MFA and also stops the PIM fallback.
     $name = Get-RoleName
     $roleId = @(@($script:criticalRoles.Keys) + @($name.Keys | Where-Object { $name[$_] -match "Administrator$" }) | Sort-Object -Unique)
     $noMfa = @(Get-PimRule "Enablement_EndUser_Assignment" $roleId | Where-Object { $_.rule.enabledRules -notcontains "MultiFactorAuthentication" })
     $context = @(Get-PimRule "AuthenticationContext_EndUser_Assignment" $roleId | Where-Object { $_.rule.isEnabled -and $_.rule.claimValue })
-    $gap = @($noMfa | Where-Object {
-        $role = $_.roleDefinitionId
+    $result = @($noMfa | ForEach-Object {
+        $role = $_.roleDefinitionId; $label = "$($_.displayName) ($role)"
         $claim = ($context | Where-Object { $_.roleDefinitionId -eq $role }).rule.claimValue
-        if (-not $claim) { return $true }
+        if (-not $claim) { return "Fail|$label`: no MFA and no authentication context" }
         $target = @(Get-Data ca | Where-Object { $_.conditions.applications.includeAuthenticationContextClassReferences -contains $claim })
-        $target.Count -and -not ($target | Where-Object { $_.state -eq "enabled" -and (Test-Mfa $_) })
+        if (-not $target.Count) { return }
+        $mfa = @($target | Where-Object { $_.state -eq "enabled" -and (Test-Mfa $_) })
+        if (-not $mfa.Count) { return "Fail|$label`: context $claim has no enabled policy that requires MFA" }
+        $reach = @($mfa | Where-Object { (Test-AllUsers $_) -or $_.conditions.users.includeUsers -or $_.conditions.users.includeGroups })
+        if (-not $reach.Count) { return "Fail|$label`: the policy for context $claim targets directory roles only, which doesn't apply at activation" }
+        try {
+            $eligible = @(Get-Data eligible | Where-Object { $_.roleDefinitionId -eq $role })
+            $eligibleUser = @($eligible | ForEach-Object { if ($_.principal.'@odata.type' -match "group$") { Get-GroupUserId $_.principalId } else { $_.principalId } } | Where-Object { $_ })
+            $eligibleGroup = @($eligible | Where-Object { $_.principal.'@odata.type' -match "group$" } | ForEach-Object { $_.principalId })
+            $clean = @($reach | Where-Object {
+                $u = $_.conditions.users
+                $exGroup = @($u.excludeGroups | Where-Object { $_ })
+                $excluded = @(@($u.excludeUsers | Where-Object { $_ }) + @($exGroup | ForEach-Object { Get-GroupUserId $_ }))
+                -not (@($eligibleUser | Where-Object { $_ -in $excluded }).Count -or @($eligibleGroup | Where-Object { $_ -in $exGroup }).Count)
+            })
+            if (-not $clean.Count) { "Fail|$label`: the policy for context $claim excludes an eligible user" }
+        }
+        catch { "Review|$label`: couldn't compare the exclusions of the policy for context $claim with eligible users ($($_.Exception.Message))" }
     })
-    Test-None $gap
+    $fail = @($result | Where-Object { $_ -like "Fail|*" } | ForEach-Object { $_.Substring(5) })
+    $review = @($result | Where-Object { $_ -like "Review|*" } | ForEach-Object { $_.Substring(7) })
+    if ($fail.Count) { New-Result "Fail" "$(Format-Item $fail)$(if ($review.Count) { " Also review $(Format-Item $review)" })" }
+    elseif ($review.Count) { New-Result "Review" (Format-Item $review) }
+    else { New-Result "Pass" "None found." }
 }

@@ -27,6 +27,19 @@ function Get-Xtap { Get-Data xtapdefault | Select-Object -First 1 }
 function Get-Partner { Get-Data xtappartners }
 function Get-Effective { param($Partner, $Name) if ($null -ne $Partner.$Name) { $Partner.$Name } else { (Get-Xtap).$Name } }
 function Test-Blocked { param($Setting) $Setting.usersAndGroups.accessType -eq "blocked" -and $Setting.applications.accessType -eq "blocked" }
+# Tenant restrictions v2. Blocking only listed apps leaves every other app open (Fail). Blocking all apps, or allowing only listed apps,
+# is Review, because the setting does nothing until Global Secure Access, a corporate proxy or a Windows policy sends the header.
+function Test-TenantRestriction {
+    param($Setting, [string]$Source)
+    $users = $Setting.usersAndGroups; $apps = $Setting.applications
+    $detail = "source=$Source; users=$($users.accessType) $($users.targets.target -join ','); apps=$($apps.accessType) $($apps.targets.target -join ',')"
+    $note = "Enforcement not verified: needs Global Secure Access, a corporate proxy or a Windows policy."
+    $allApps = $apps.targets.target -contains "AllApplications"
+    if ($users.accessType -eq "blocked" -and $apps.accessType -eq "blocked" -and $allApps) { New-Result "Review" "Blocked for all apps. $detail. $note" }
+    elseif ($apps.accessType -eq "allowed" -and -not $allApps -and $apps.targets) { New-Result "Review" "Blocked except the listed apps. $detail. $note" }
+    elseif ($apps.accessType -eq "blocked") { New-Result "Fail" "Only the listed apps are blocked. $detail." }
+    else { New-Result "Fail" "Not blocked. $detail." }
+}
 function Test-Unapproved {
     param([object[]]$TenantId)
     $other = @($TenantId | Where-Object { $_ -and $_ -notin $ApprovedPartnerTenantId })

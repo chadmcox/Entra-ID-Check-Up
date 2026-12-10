@@ -39,3 +39,11 @@ jobs:
           $output
           if ($output -match 'CODE ERROR') { Write-Error 'A check hit a code error.'; exit 1 }
           if ($output -notmatch 'catalog=291 .* results=291') { Write-Error 'Expected 291 results.'; exit 1 }
+
+      - name: Run the check logic scenarios
+        shell: pwsh
+        run: |
+          $output = & ./tests/Test-CheckLogic.ps1 *>&1 | Out-String
+          $output
+          if ($output -match '(?m)^FAILED') { Write-Error 'A check logic scenario failed.'; exit 1 }
+          if ($output -notmatch 'passed=\d+ failed=0') { Write-Error 'The scenario run did not finish.'; exit 1 }
