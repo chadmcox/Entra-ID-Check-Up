@@ -1,0 +1,41 @@
+name: Test module
+
+# Checks the module manifest, runs PSScriptAnalyzer for errors, and runs the module against fake Graph data.
+# Nothing here signs in to a tenant.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-module:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the module manifest
+        shell: pwsh
+        run: |
+          Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Force -SkipPublisherCheck
+          Test-ModuleManifest ./EntraIDCheckup/EntraIDCheckup.psd1 | Format-List Name, Version, Guid, ExportedFunctions
+
+      - name: PSScriptAnalyzer (errors only)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $errors = @(Invoke-ScriptAnalyzer -Path ./EntraIDCheckup -Recurse -Severity Error)
+          $errors | Format-Table RuleName, ScriptName, Line, Message -AutoSize | Out-String -Width 200
+          if ($errors.Count) { exit 1 }
+
+      - name: Run the module against fake Graph data
+        shell: pwsh
+        run: |
+          $output = & ./tests/Test-MockRun.ps1 *>&1 | Out-String
+          $output
+          if ($output -match 'CODE ERROR') { Write-Error 'A check hit a code error.'; exit 1 }
+          if ($output -notmatch 'catalog=274 .* results=274') { Write-Error 'Expected 274 results.'; exit 1 }
