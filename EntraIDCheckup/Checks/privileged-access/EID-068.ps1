@@ -26,14 +26,28 @@ url: https://learn.microsoft.com/entra/id-governance/privileged-identity-managem
 .SYNOPSIS
 Keep role activations short (EID-068)
 .DESCRIPTION
-Long activations behave like standing access. This flags critical roles that allow more than 8 hours.
+Long activations behave like standing access. This flags critical roles that allow more than 2 hours and other admin roles that allow more than 6 hours.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: RoleManagementPolicy.Read.Directory; plus Organization.Read.All to identify the tenant
+Graph scopes: RoleManagementPolicy.Read.Directory RoleManagement.Read.Directory; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-068.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-068" @args; return }
-$script:checks["EID-068"] = { Test-None (Get-PimRule "Expiration_EndUser_Assignment" | Where-Object { $_.rule.maximumDuration -and [System.Xml.XmlConvert]::ToTimeSpan($_.rule.maximumDuration).TotalHours -gt 8 }) }
+# Maximum activation (Expiration_EndUser_Assignment of each role's own policy): critical roles 2 hours, every other directory role 6 hours.
+# Only a duration above the limit fails. A missing or unreadable duration is reported, never passed.
+$script:checks["EID-068"] = {
+    $name = @{}
+    try { Get-Data roledefs | ForEach-Object { $name[$_.id] = $_.displayName } } catch { }
+    Test-None (Get-Data pim | ForEach-Object {
+        $role = $_.roleDefinitionId
+        $limit = if ($script:criticalRoles.Contains($role)) { 2 } else { 6 }
+        $max = ($_.policy.rules | Where-Object { $_.id -eq "Expiration_EndUser_Assignment" }).maximumDuration
+        $hours = try { [System.Xml.XmlConvert]::ToTimeSpan($max).TotalHours } catch { $null }
+        $label = "$(if ($name[$role]) { $name[$role] } else { $script:criticalRoles[$role] }) (role $role, policy $($_.policyId))"
+        if ($null -eq $hours) { "$label`: duration '$max' missing or unreadable, limit ${limit}h" }
+        elseif ($hours -gt $limit) { "$label`: $max is ${hours}h, limit ${limit}h" }
+    })
+}

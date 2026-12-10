@@ -59,7 +59,7 @@ function Get-Setting {
 function Get-PimRule {
     param($RuleId, [string[]]$RoleId = @($script:criticalRoles.Keys))
     Get-Data pim | Where-Object { $_.roleDefinitionId -in $RoleId } |
-        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } }, roleDefinitionId,
+        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } }, roleDefinitionId, policyId,
                       @{ n = "rule"; e = { $_.policy.rules | Where-Object { $_.id -eq $RuleId } } }
 }
 function Get-ApproverCount {

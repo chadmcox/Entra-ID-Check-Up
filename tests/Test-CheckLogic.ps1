@@ -22,7 +22,7 @@ from the use or distribution of the Sample Code..
 Runs the changed checks against small fake Graph scenarios and checks each status; no sign-in.
 url: Microsoft Graph authentication commands - https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
 #>
-# Scenario tests for EID-065, EID-061, EID-197 and XTAP-31. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
+# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31 and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
 # All IDs are placeholders, except Microsoft's built-in role template IDs and the Microsoft accounts tenant ID, which are the same in every tenant.
 # Run in a new PowerShell session: .\tests\Test-CheckLogic.ps1
 param([string]$ModulePath = (Join-Path $PSScriptRoot "../EntraIDCheckup"))
@@ -44,21 +44,23 @@ $pra = "e8611ab8-c189-46e8-94e1-60213ab1f814"
 $msa = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 function Test-Scenario {
-    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data)
+    param([string]$CheckId, [string]$Name, [string]$Expected, [hashtable]$Data, [string]$EvidenceMatch = ".")
     $global:fake = [ordered]@{}
     $Data.GetEnumerator() | ForEach-Object { $global:fake[$_.Key] = $_.Value }
     $run = Join-Path $root "$CheckId-$($Name -replace '\W', '-')"
     Invoke-EntraIDCheckup -Environment Global -RunPath $run -CheckId $CheckId *> $null
     $row = Import-Csv (Join-Path $run "results.csv") | Where-Object Id -eq $CheckId
     $Name | Select-Object @{ n = "Check"; e = { $CheckId } }, @{ n = "Scenario"; e = { $_ } }, @{ n = "Expected"; e = { $Expected } },
-        @{ n = "Actual"; e = { $row.Status } }, @{ n = "Result"; e = { if ($row.Status -eq $Expected) { "PASS" } else { "FAIL" } } }, @{ n = "Evidence"; e = { $row.Evidence } }
+        @{ n = "Actual"; e = { $row.Status } }, @{ n = "Result"; e = { if ($row.Status -eq $Expected -and $row.Evidence -match $EvidenceMatch) { "PASS" } else { "FAIL" } } }, @{ n = "Evidence"; e = { $row.Evidence } }
 }
 function New-PimPolicy {
-    param($RoleId, [string[]]$Enabled = @(), $ContextClaim, $Approvers)
+    param($RoleId, [string[]]$Enabled = @(), $ContextClaim, $Approvers, $Max, $ApprovalRequired)
     $rules = @(@{ id = "Enablement_EndUser_Assignment"; enabledRules = $Enabled })
+    if ($Max) { $rules = @($rules) + @(@{ id = "Expiration_EndUser_Assignment"; isExpirationRequired = $true; maximumDuration = $Max }) }
+    if ($null -ne $ApprovalRequired) { $rules = @($rules) + @(@{ id = "Approval_EndUser_Assignment"; setting = @{ isApprovalRequired = $ApprovalRequired } }) }
     if ($ContextClaim) { $rules = @($rules) + @(@{ id = "AuthenticationContext_EndUser_Assignment"; isEnabled = $true; claimValue = $ContextClaim }) }
     if ($Approvers) { $rules = @($rules) + @(@{ id = "Approval_EndUser_Assignment"; setting = @{ isApprovalRequired = $true; approvalStages = @(@{ primaryApprovers = $Approvers }) } }) }
-    @{ roleDefinitionId = $RoleId; policy = @{ rules = $rules } }
+    @{ roleDefinitionId = $RoleId; policyId = "policy-$RoleId"; policy = @{ rules = $rules } }
 }
 function ConvertTo-Page { param($Item) ConvertTo-Json -Depth 12 -InputObject @{ value = @($Item) } }
 function New-CaPolicy { param($State = "enabled", $Claim, $ExcludeGroup) ConvertTo-Page @(@{ id = "ca1"; displayName = "Policy"; state = $State; conditions = @{ users = @{ includeUsers = @("All"); excludeGroups = @($ExcludeGroup | Where-Object { $_ }) }; applications = @{ includeApplications = @(); includeAuthenticationContextClassReferences = @($Claim | Where-Object { $_ }) } }; grantControls = @{ builtInControls = @("mfa") } }) }
@@ -71,6 +73,28 @@ $results = @(
     Test-Scenario EID-065 "Context with enabled MFA policy" Pass @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @(New-PimPolicy $ga -ContextClaim "c1"); 'conditionalAccess/policies' = New-CaPolicy -Claim "c1" }
     Test-Scenario EID-065 "Context with report-only policy" Fail @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @(New-PimPolicy $ga -ContextClaim "c1"); 'conditionalAccess/policies' = New-CaPolicy -State "enabledForReportingButNotEnforced" -Claim "c1" }
     Test-Scenario EID-065 "Context with no policy (PIM falls back to MFA)" Pass @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @(New-PimPolicy $ga -ContextClaim "c1") }
+
+    # EID-066: approval on every critical role, from each role's own policy.
+    $secAdmin = "194ae4cb-b126-40b2-bd5b-6091b380977d"
+    Test-Scenario EID-066 "Approval on all critical roles" Pass @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @((New-PimPolicy $ga -ApprovalRequired $true), (New-PimPolicy $pra -ApprovalRequired $true), (New-PimPolicy $secAdmin -ApprovalRequired $true)) }
+    Test-Scenario EID-066 "Security Administrator without approval" Fail @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @((New-PimPolicy $ga -ApprovalRequired $true), (New-PimPolicy $pra -ApprovalRequired $true), (New-PimPolicy $secAdmin -ApprovalRequired $false)) } "role $secAdmin, policy policy-$secAdmin"
+    Test-Scenario EID-066 "Approval rule missing" Fail @{ 'roleManagementPolicyAssignments' = ConvertTo-Page @(New-PimPolicy $ga) }
+
+    # EID-068: critical roles 2 hours, other roles 6 hours, strict greater-than, missing or unreadable is not a pass.
+    $other = "00000000-0000-0000-0000-0000000000aa"
+    $defs = @{ 'roleManagement/directory/roleDefinitions' = ConvertTo-Page @(@{ id = $other; displayName = "Other admin role" }, @{ id = $ga; displayName = "Global Administrator" }) }
+    $pim = { param($GaMax, $OtherMax) $d = $defs.Clone(); $d['roleManagementPolicyAssignments'] = ConvertTo-Page @((New-PimPolicy $ga -Max $GaMax), (New-PimPolicy $other -Max $OtherMax)); $d }
+    Test-Scenario EID-068 "At the limits (2h and 6h)" Pass (& $pim "PT2H" "PT6H")
+    Test-Scenario EID-068 "Critical role at 3 hours" Fail (& $pim "PT3H" "PT6H") "Global Administrator \(role $ga, policy policy-$ga\): PT3H is 3h, limit 2h"
+    Test-Scenario EID-068 "Other role at 8 hours" Fail (& $pim "PT2H" "PT8H") "Other admin role .*limit 6h"
+    Test-Scenario EID-068 "Critical role at 90 minutes" Pass (& $pim "PT1H30M" "PT1H")
+    Test-Scenario EID-068 "Missing duration" Fail (& $pim $null "PT6H") "missing or unreadable"
+    Test-Scenario EID-068 "Unreadable duration" Fail (& $pim "8 hours" "PT6H") "'8 hours' missing or unreadable"
+
+    # Report-only note on a failed Conditional Access check.
+    $roCa = ConvertTo-Page @(@{ id = "ca-ro"; displayName = "Register devices with MFA"; state = "enabledForReportingButNotEnforced"; conditions = @{ users = @{ includeUsers = @("All") }; applications = @{ includeUserActions = @("urn:user:registerdevice") } }; grantControls = @{ builtInControls = @("mfa") } })
+    Test-Scenario EID-009 "Matching policy is report-only" Fail @{ 'conditionalAccess/policies' = $roCa } "Exists but report-only: Register devices with MFA \(ca-ro\)"
+    Test-Scenario EID-001 "Role coverage only in report-only" Fail @{ 'conditionalAccess/policies' = ConvertTo-Page @(@{ id = "ca-ro2"; displayName = "Admins phishing-resistant"; state = "enabledForReportingButNotEnforced"; conditions = @{ users = @{ includeUsers = @("All") }; applications = @{ includeApplications = @("All") } }; grantControls = @{ authenticationStrength = @{ id = "00000000-0000-0000-0000-000000000004" } } }) } "Exists but report-only: Admins phishing-resistant"
 
     # EID-061: distinct users who can approve.
     $members = 'groups\?\$select=id&\$expand=members'
