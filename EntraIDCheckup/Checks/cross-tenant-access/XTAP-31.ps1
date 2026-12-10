@@ -40,13 +40,5 @@ $script:checks["XTAP-31"] = {
     # The Microsoft accounts entry inherits the default tenant restrictions when its own setting is empty.
     $msa = Get-Partner | Where-Object { $_.tenantId -eq "9188040d-6c67-4c5b-b112-36a304b66dad" } | Select-Object -First 1
     $source = if ($null -ne $msa.tenantRestrictions) { "partner entry" } else { "default" }
-    $s = Get-Effective $msa "tenantRestrictions"
-    $users = $s.usersAndGroups; $apps = $s.applications
-    $detail = "source=$source; users=$($users.accessType) $($users.targets.target -join ','); apps=$($apps.accessType) $($apps.targets.target -join ',')"
-    $note = "Enforcement not verified: needs Global Secure Access, a corporate proxy or a Windows policy."
-    $allApps = $apps.targets.target -contains "AllApplications"
-    if ($users.accessType -eq "blocked" -and $apps.accessType -eq "blocked" -and $allApps) { New-Result "Review" "Blocked for all apps. $detail. $note" }
-    elseif ($apps.accessType -eq "allowed" -and -not $allApps -and $apps.targets) { New-Result "Review" "Blocked except the listed apps. $detail. $note" }
-    elseif ($apps.accessType -eq "blocked") { New-Result "Fail" "Only the listed apps are blocked. $detail." }
-    else { New-Result "Fail" "Not blocked. $detail." }
+    Test-TenantRestriction (Get-Effective $msa "tenantRestrictions") $source
 }
