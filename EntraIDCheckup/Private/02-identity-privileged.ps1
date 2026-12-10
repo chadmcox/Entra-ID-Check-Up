@@ -39,6 +39,12 @@ $script:criticalRoles = [ordered]@{
     "966707d0-3269-4727-9be2-8c3a10f19b9d" = "Password Administrator"
     "729827e3-9c14-49f7-bb1b-9608f156bbb8" = "Helpdesk Administrator"
 }
+# Roles that Conditional Access checks (Test-RoleCoverage) expect to be covered: the critical roles plus Billing Administrator,
+# so the list matches Microsoft's 14 recommended roles (plus Hybrid Identity Administrator). Kept apart from $script:criticalRoles
+# so PIM checks (approval, activation length) don't change. https://learn.microsoft.com/entra/identity/conditional-access/policy-admin-phish-resistant-mfa
+$script:caAdminRoles = [ordered]@{}
+$script:criticalRoles.GetEnumerator() | ForEach-Object { $script:caAdminRoles[$_.Key] = $_.Value }
+$script:caAdminRoles["b0f54661-2d74-4c50-afa3-1ec803f12efe"] = "Billing Administrator"
 # Active and eligible directory role assignments with their principals.
 function Get-RoleMember {
     param([string[]]$RoleId = @($script:criticalRoles.Keys))

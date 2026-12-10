@@ -89,10 +89,10 @@ function Get-ExclusionGroup {
 function Test-RoleCoverage {
     param([scriptblock]$Match)
     $found = @(Get-Policy | Where-Object $Match)
-    $uncovered = $script:criticalRoles.Keys | Where-Object {
+    $uncovered = $script:caAdminRoles.Keys | Where-Object {
         $role = $_
         # A role excluded from a policy isn't covered by it, even when the policy targets All users.
         -not ($found | Where-Object { ((Test-AllUsers $_) -or $_.conditions.users.includeRoles -contains $role) -and $_.conditions.users.excludeRoles -notcontains $role })
-    } | ForEach-Object { $script:criticalRoles[$_] }
-    if (@($uncovered).Count) { New-Result "Fail" "Roles not covered $(Format-Item @($uncovered)).$(Get-ReportOnlyNote $Match)" } else { New-Result "Pass" "All critical roles covered. Review exclusions." }
+    } | ForEach-Object { $script:caAdminRoles[$_] }
+    if (@($uncovered).Count) { New-Result "Fail" "Roles not covered $(Format-Item @($uncovered)).$(Get-ReportOnlyNote $Match)" } else { New-Result "Pass" "All admin roles covered. Review exclusions." }
 }
