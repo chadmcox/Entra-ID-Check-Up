@@ -19,14 +19,14 @@ and (iii) to indemnify, hold harmless, and defend Us and Our suppliers from and
 against any claims or lawsuits, including attorneys` fees, that arise or result
 from the use or distribution of the Sample Code..
 .description
-Decide how exclusion groups are protected.
+Keep exclusion groups out of role-assignable groups.
 url: https://learn.microsoft.com/entra/identity/role-based-access-control/admin-units-restricted-management
 #>
 <#
 .SYNOPSIS
-Decide how exclusion groups are protected (EID-205)
+Keep exclusion groups out of role-assignable groups (EID-205)
 .DESCRIPTION
-Restricted management units and role-assignable groups both limit who can change membership.
+A role-assignable group used as an exclusion mixes admin role holders with Conditional Access bypass. This lists cloud exclusion groups that are role-assignable.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Group.Read.All, Policy.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-205.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-205" @args; return }
-$script:checks["EID-205"] = { Test-None (Get-ExclusionGroup | Where-Object { -not $_.onPremisesSyncEnabled -and -not $_.isAssignableToRole -and -not $_.isManagementRestricted }) "Review" }
+$script:checks["EID-205"] = { Test-None (Get-ExclusionGroup | Where-Object { -not $_.onPremisesSyncEnabled -and $_.isAssignableToRole }) "Review" }

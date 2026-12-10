@@ -167,6 +167,10 @@ $results = @(
     $planOff = $p2.Clone(); $planOff['imAddresses'] = ConvertTo-Page @(@{ id = "u1"; userPrincipalName = "admin@contoso.example"; assignedLicenses = @(@{ skuId = "sku-p2"; disabledPlans = @("plan-p2") }) })
     Test-Scenario EID-184 "Admin has P2" Pass $withP2
     Test-Scenario EID-184 "P2 plan turned off" Fail $planOff "admin@"
+    # EID-205: cloud exclusion groups that are role-assignable.
+    $exGroup = { param($Assignable) @{ 'conditionalAccess/policies' = New-CaPolicy -ExcludeGroup "g1"; 'groups\?\$select=id,displayName' = ConvertTo-Page @(@{ id = "g1"; displayName = "CA exclusions"; securityEnabled = $true; groupTypes = @(); isAssignableToRole = $Assignable }) } }
+    Test-Scenario EID-205 "Role-assignable exclusion group" Review (& $exGroup $true) "CA exclusions"
+    Test-Scenario EID-205 "Ordinary exclusion group" Pass (& $exGroup $false)
 )
 "scenarios=$($results.Count)"
 $results | Select-Object Check, Scenario, Expected, Actual, Result | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
