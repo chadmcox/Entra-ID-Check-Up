@@ -36,4 +36,5 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\AGT-31.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "AGT-31" @args; return }
-$script:checks["AGT-31"] = { Test-Policy { $_.conditions.agentIdRiskLevels -match "high" -and (Test-Grant $_ "block") } "No policy with agent risk high and block found. Verify in the portal." }
+# CISA SCuBA MS.AAD.9.1v1 targets All resources. A block on only some apps leaves high-risk agents working everywhere else, so it doesn't count.
+$script:checks["AGT-31"] = { Test-Policy { $_.conditions.agentIdRiskLevels -match "high" -and (Test-Grant $_ "block") -and (Test-AllApps $_) } "No enabled policy blocks high-risk agents on all resources. Verify in the portal." }

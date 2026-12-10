@@ -22,7 +22,7 @@ from the use or distribution of the Sample Code..
 Runs the changed checks against small fake Graph scenarios and checks each status; no sign-in.
 url: Microsoft Graph authentication commands - https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
 #>
-# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the issue 8 fixes (EID-001, XTAP-15, XTAP-29), the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
+# Scenario tests for EID-065, EID-066, EID-068, EID-061, EID-197, XTAP-31, the issue 8 fixes (EID-001, XTAP-15, XTAP-29, AGT-31), the checks added or fixed from the finding catalog review, and the report-only note on Conditional Access checks. Replaces the Graph cmdlets with local fakes, so nothing contacts a tenant.
 # All IDs are placeholders, except Microsoft's built-in role template IDs and the Microsoft accounts tenant ID, which are the same in every tenant.
 # Run in a new PowerShell session: .\tests\Test-CheckLogic.ps1
 param([string]$ModulePath = (Join-Path $PSScriptRoot "../EntraIDCheckup"))
@@ -201,6 +201,12 @@ $results = @(
     Test-Scenario XTAP-29 "Default allows all" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $allApps } }
     Test-Scenario XTAP-29 "Default blocks only listed apps" Fail @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr blocked blocked $someApps } }
     Test-Scenario XTAP-29 "Default allows only listed apps" Review @{ 'crossTenantAccessPolicy/default' = ConvertTo-Json -Depth 8 @{ tenantRestrictions = New-Tr allowed allowed $someApps } }
+
+    # Issue 8 #1: AGT-31 counts a high-risk agent block only when it covers all resources (SCuBA MS.AAD.9.1v1).
+    $agentBlock = { param($Apps) ConvertTo-Page @(@{ id = "ca-agent"; displayName = "Block risky agents"; state = "enabled"; conditions = @{ agentIdRiskLevels = "high"; applications = @{ includeApplications = @($Apps) } }; grantControls = @{ builtInControls = @("block") } }) }
+    Test-Scenario AGT-31 "Blocks high-risk agents on all resources" Pass @{ 'conditionalAccess/policies' = & $agentBlock "All" }
+    Test-Scenario AGT-31 "Blocks high-risk agents on one app only" Fail @{ 'conditionalAccess/policies' = & $agentBlock "00000003-0000-0000-c000-000000000000" } "all resources"
+    Test-Scenario AGT-31 "No agent risk policy" Fail @{ }
 )
 "scenarios=$($results.Count)"
 $results | Select-Object Check, Scenario, Expected, Actual, Result | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
