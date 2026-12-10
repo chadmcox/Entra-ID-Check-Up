@@ -41,7 +41,8 @@ if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRo
 $script:checks["EID-068"] = {
     $name = @{}
     try { Get-Data roledefs | ForEach-Object { $name[$_.id] = $_.displayName } } catch { }
-    Test-None (Get-Data pim | ForEach-Object {
+    # Critical roles first, so they show in the evidence even when every role is over the limit.
+    Test-None (Get-Data pim | Sort-Object { -not $script:criticalRoles.Contains($_.roleDefinitionId) } | ForEach-Object {
         $role = $_.roleDefinitionId
         $limit = if ($script:criticalRoles.Contains($role)) { 2 } else { 6 }
         $max = ($_.policy.rules | Where-Object { $_.id -eq "Expiration_EndUser_Assignment" }).maximumDuration
