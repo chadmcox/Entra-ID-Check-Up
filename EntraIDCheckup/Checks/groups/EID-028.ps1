@@ -19,12 +19,12 @@ and (iii) to indemnify, hold harmless, and defend Us and Our suppliers from and
 against any claims or lawsuits, including attorneys` fees, that arise or result
 from the use or distribution of the Sample Code..
 .description
-Delete empty cloud security groups.
+Review empty cloud security groups.
 url: https://learn.microsoft.com/entra/identity/users/groups-self-service-management
 #>
 <#
 .SYNOPSIS
-Delete empty cloud security groups (EID-028)
+Review empty cloud security groups (EID-028)
 .DESCRIPTION
 Empty groups clutter reviews and can later gain members who inherit forgotten access.
 .NOTES
@@ -36,4 +36,9 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-028.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-028" @args; return }
-$script:checks["EID-028"] = { $empty = @(Get-Data groupmembers | Where-Object { -not $_.members }).id; Test-None (Get-Data groups | Where-Object { $_.id -in $empty -and $_.securityEnabled -and -not $_.onPremisesSyncEnabled -and $_.groupTypes -notcontains "Unified" -and -not $_.isAssignableToRole }) }
+$script:checks["EID-028"] = {
+    $empty = @(Get-Data groupmembers | Where-Object { -not $_.members }).id
+    $caGroup = @(Get-Policy | ForEach-Object { $_.conditions.users.includeGroups; $_.conditions.users.excludeGroups })
+    # Empty is not proof of unused: Conditional Access, role-assignable and licence groups are kept. App role, access package, PIM and Copilot use are not checked.
+    Test-None (Get-Data groups | Where-Object { $_.id -in $empty -and $_.securityEnabled -and -not $_.onPremisesSyncEnabled -and $_.groupTypes -notcontains "Unified" -and -not $_.isAssignableToRole -and -not @($_.assignedLicenses).Count -and $_.id -notin $caGroup }) "Review"
+}

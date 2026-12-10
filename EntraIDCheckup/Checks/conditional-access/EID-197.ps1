@@ -37,6 +37,9 @@ Run this file directly to run only this check. The module dot-sources it instead
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-197" @args; return }
 $script:checks["EID-197"] = {
-    $groups = @(Get-ExclusionGroup); $reviews = ConvertTo-Json -InputObject @(Get-Data reviews) -Depth 12
-    Test-None ($groups | Where-Object { $reviews -notmatch $_.id })
+    $groups = @(Get-ExclusionGroup)
+    # Only recurring reviews of the full membership count: /groups/{id}/members or /transitiveMembers.
+    # Guest-only or inactive-only filters add a path after members, so they do not match.
+    $query = @(Get-Data reviews | Where-Object { $_.settings.recurrence.pattern } | ForEach-Object { $_.scope.query; $_.instanceEnumerationScope.query })
+    Test-None ($groups | Where-Object { $id = $_.id; -not ($query | Where-Object { $_ -match "^/groups/$id/(members|transitiveMembers)$" }) })
 }

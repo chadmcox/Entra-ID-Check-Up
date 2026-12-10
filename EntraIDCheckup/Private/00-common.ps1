@@ -92,14 +92,14 @@ $script:sources = @{
     skus         = "subscribedSkus"
     lifecycle    = "groupLifecyclePolicies"
     users        = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,assignedLicenses,identities,signInActivity&`$top=500"
-    usersbasic   = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,assignedLicenses,identities&`$top=999"
+    usersbasic   = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,assignedLicenses,licenseAssignmentStates,identities&`$top=999"
     registration = "reports/authenticationMethods/userRegistrationDetails"
     groups       = "groups?`$select=id,displayName,securityEnabled,mailEnabled,groupTypes,onPremisesSyncEnabled,isAssignableToRole,isManagementRestricted,membershipRule,membershipRuleProcessingState,assignedLicenses&`$top=999"
     groupowners  = "groups?`$select=id&`$expand=owners(`$select=id)&`$top=999"
     groupmembers = "groups?`$select=id&`$expand=members(`$select=id)&`$top=999"
     devices      = "devices?`$select=id,displayName,accountEnabled,approximateLastSignInDateTime,trustType,isCompliant,isManaged,operatingSystem&`$top=999"
     apps         = "applications?`$select=id,appId,displayName,passwordCredentials,keyCredentials,web,spa,publicClient,requiredResourceAccess&`$top=999"
-    appowners    = "applications?`$select=id,displayName&`$expand=owners(`$select=id)&`$top=999"
+    appowners    = "applications?`$select=id,appId,displayName&`$expand=owners(`$select=id)&`$top=999"
     appfic       = "applications?`$select=id,displayName&`$expand=federatedIdentityCredentials&`$top=999"
     sps          = "servicePrincipals?`$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,passwordCredentials,keyCredentials,replyUrls,appRoleAssignmentRequired,accountEnabled,tags,preferredSingleSignOnMode&`$top=999"
     grants       = "oauth2PermissionGrants?`$top=999"
@@ -152,7 +152,7 @@ function Test-Pass { param([bool]$Condition, $Evidence) New-Result $(if ($Condit
 function Format-Item {
     param([object[]]$Item)
     $names = $Item | Select-Object -First 15 | ForEach-Object {
-        if ($_ -is [string]) { $_ } elseif ($_.userPrincipalName) { $_.userPrincipalName } elseif ($_.displayName) { $_.displayName } else { $_.id }
+        if ($_ -is [string]) { $_ } elseif ($_.userPrincipalName) { $_.userPrincipalName } elseif ($_.displayName -and $_.id) { "$($_.displayName) ($($_.id)$(if ($_.appId) { ", appId $($_.appId)" }))" } elseif ($_.displayName) { $_.displayName } else { $_.id }
     }
     "$($Item.Count): $($names -join '; ')"
 }
