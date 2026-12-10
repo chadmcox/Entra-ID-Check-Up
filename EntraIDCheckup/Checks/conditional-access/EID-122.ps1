@@ -26,14 +26,27 @@ url: https://learn.microsoft.com/entra/identity/conditional-access/concept-condi
 .SYNOPSIS
 Match app policies to app assignments (EID-122)
 .DESCRIPTION
-If policy groups differ from app assignment groups, some users reach an app without its controls. Review by hand.
+If policy groups differ from app assignment groups, some users reach an app without its controls. This compares the two for group-scoped policies on apps that require assignment.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: Policy.Read.All Application.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-122.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-122" @args; return }
-$script:checks["EID-122"] = { New-Result "Review" "Compare app assignment groups with policy include groups for $(@(Get-Policy | Where-Object { -not (Test-AllApps $_) }).Count) app-scoped policies." }
+$script:checks["EID-122"] = {
+    # Group-scoped policies on apps that require assignment: every assigned group should also be in the policy.
+    Test-None (Get-Policy | Where-Object { -not (Test-AllApps $_) -and -not (Test-AllUsers $_) -and $_.conditions.users.includeGroups } | ForEach-Object {
+        $p = $_
+        $p.conditions.applications.includeApplications | Where-Object { $_ -match "^[0-9a-f-]{36}$" } | ForEach-Object {
+            $app = $_
+            $sp = Get-Data sps | Where-Object { $_.appId -eq $app } | Select-Object -First 1
+            if ($sp.appRoleAssignmentRequired) {
+                $missing = @(Get-GraphItem "servicePrincipals/$($sp.id)/appRoleAssignedTo" | Where-Object { $_.principalType -eq "Group" -and $_.principalId -notin $p.conditions.users.includeGroups })
+                if ($missing.Count) { "$($p.displayName): $($sp.displayName) has $($missing.Count) assigned groups the policy doesn't include" }
+            }
+        }
+    }) "Review"
+}

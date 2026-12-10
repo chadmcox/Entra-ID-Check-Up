@@ -27,6 +27,10 @@ url: Microsoft Graph permissions reference - https://learn.microsoft.com/graph/p
 $script:base = $null      # "<GraphEndpoint>/beta", set after the cloud is chosen
 $script:cache = @{}
 $script:failure = @{}
+$script:resourceSp = @{}
+$script:resourceAssigned = @{}
+$script:groupUsers = @{}
+$script:roleName = $null
 
 function Invoke-GraphPage {
     param([string]$Uri)
@@ -92,7 +96,7 @@ $script:sources = @{
     skus         = "subscribedSkus"
     lifecycle    = "groupLifecyclePolicies"
     users        = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,assignedLicenses,identities,signInActivity&`$top=500"
-    usersbasic   = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,assignedLicenses,licenseAssignmentStates,identities&`$top=999"
+    usersbasic   = "users?`$select=id,displayName,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled,lastPasswordChangeDateTime,usageLocation,externalUserState,createdDateTime,otherMails,mail,imAddresses,assignedPlans,assignedLicenses,licenseAssignmentStates,identities&`$top=999"
     registration = "reports/authenticationMethods/userRegistrationDetails"
     groups       = "groups?`$select=id,displayName,securityEnabled,mailEnabled,groupTypes,onPremisesSyncEnabled,isAssignableToRole,isManagementRestricted,membershipRule,membershipRuleProcessingState,assignedLicenses&`$top=999"
     groupowners  = "groups?`$select=id&`$expand=owners(`$select=id)&`$top=999"
@@ -108,6 +112,7 @@ $script:sources = @{
     active       = "roleManagement/directory/roleAssignmentScheduleInstances?`$expand=principal"
     pim          = "policies/roleManagementPolicyAssignments?`$filter=scopeId eq '/' and scopeType eq 'DirectoryRole'&`$expand=policy(`$expand=rules)"
     reviews      = "identityGovernance/accessReviews/definitions"
+    alertconfigs = "identityGovernance/roleManagementAlerts/alertConfigurations?`$filter=scopeId eq '/' and scopeType eq 'DirectoryRole'"
     roledefs     = "roleManagement/directory/roleDefinitions?`$select=id,displayName"
     riskyusers   = "identityProtection/riskyUsers?`$filter=riskState eq 'atRisk'"
     detections   = "identityProtection/riskDetections?`$filter=riskState eq 'atRisk'"

@@ -35,6 +35,9 @@ $script:criticalRoles = [ordered]@{
     "f28a1f50-f6e7-4571-818b-6a12f2af6b6c" = "SharePoint Administrator"
     "fe930be7-5e62-47db-91af-98c3a49a38b1" = "User Administrator"
     "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2" = "Hybrid Identity Administrator"
+    "c4e39bd9-1100-46d3-8c65-fb160da0071f" = "Authentication Administrator"
+    "966707d0-3269-4727-9be2-8c3a10f19b9d" = "Password Administrator"
+    "729827e3-9c14-49f7-bb1b-9608f156bbb8" = "Helpdesk Administrator"
 }
 # Active and eligible directory role assignments with their principals.
 function Get-RoleMember {
@@ -49,6 +52,17 @@ function Get-RoleUser {
     $nested = @($groupIds | ForEach-Object { Get-GraphItem "groups/$_/transitiveMembers/microsoft.graph.user?`$select=id" }).id
     @($direct) + @(Get-Data usersbasic | Where-Object { $_.id -in $nested }) | Sort-Object id -Unique
 }
+# Role display names by role definition ID, read once.
+function Get-RoleName {
+    if (-not $script:roleName) { $script:roleName = @{}; Get-Data roledefs | ForEach-Object { $script:roleName[$_.id] = $_.displayName } }
+    $script:roleName
+}
+# User IDs in a group, nested groups included. Cached, because several checks expand the same groups.
+function Get-GroupUserId {
+    param($GroupId)
+    if (-not $script:groupUsers.ContainsKey($GroupId)) { $script:groupUsers[$GroupId] = @((Get-GraphItem "groups/$GroupId/transitiveMembers/microsoft.graph.user?`$select=id").id) }
+    $script:groupUsers[$GroupId]
+}
 function Get-Registration { param($Ids) Get-Data registration | Where-Object { $_.id -in $Ids } }
 function Get-Method { param($Id) (Get-Data methods).authenticationMethodConfigurations | Where-Object { $_.id -eq $Id } }
 function Get-DefaultPermission { (Get-Data authz | Select-Object -First 1).defaultUserRolePermissions }
@@ -59,7 +73,7 @@ function Get-Setting {
 function Get-PimRule {
     param($RuleId, [string[]]$RoleId = @($script:criticalRoles.Keys))
     Get-Data pim | Where-Object { $_.roleDefinitionId -in $RoleId } |
-        Select-Object @{ n = "displayName"; e = { $script:criticalRoles[$_.roleDefinitionId] } }, roleDefinitionId, policyId,
+        Select-Object @{ n = "displayName"; e = { if ($script:criticalRoles.Contains($_.roleDefinitionId)) { $script:criticalRoles[$_.roleDefinitionId] } else { (Get-RoleName)[$_.roleDefinitionId] } } }, roleDefinitionId, policyId,
                       @{ n = "rule"; e = { $_.policy.rules | Where-Object { $_.id -eq $RuleId } } }
 }
 function Get-ApproverCount {

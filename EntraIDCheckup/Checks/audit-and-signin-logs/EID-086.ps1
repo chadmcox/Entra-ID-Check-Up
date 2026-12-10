@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/security/zero-trust/security-operations-playboo
 .SYNOPSIS
 Verify recent consent grants (EID-086)
 .DESCRIPTION
-New consents can be the first sign of a consent phishing attack. This lists the last 7 days.
+New admin consents can be the first sign of a consent phishing attack. This lists admin consents from the last 7 days.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: AuditLog.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-086.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-086" @args; return }
-$script:checks["EID-086"] = { Test-None (Get-AuditSummary (Get-Audit "activityDisplayName eq 'Consent to application'")) "Review" }
+$script:checks["EID-086"] = { Test-None (Get-AuditSummary (Get-Audit "activityDisplayName eq 'Consent to application'" | Where-Object { $_.targetResources.modifiedProperties | Where-Object { $_.displayName -eq "ConsentContext.IsAdminConsent" -and $_.newValue -match "True" } })) "Review" }

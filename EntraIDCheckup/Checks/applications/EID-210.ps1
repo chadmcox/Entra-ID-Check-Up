@@ -26,14 +26,14 @@ url: https://learn.microsoft.com/entra/architecture/security-operations-applicat
 .SYNOPSIS
 Limit apps that can add credentials to other apps (EID-210)
 .DESCRIPTION
-Application.ReadWrite.All lets an app add a secret to a more powerful app and use it.
+Application.ReadWrite.All lets an app add a secret to a more powerful app and use it. This lists those apps, their owners and members of roles that can do the same.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: Application.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: Application.Read.All GroupMember.Read.All RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory User.Read.All User.ReadBasic.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-210.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-210" @args; return }
-$script:checks["EID-210"] = { Test-None (Get-SpName (Get-GraphAppRole "^Application\.ReadWrite\.All$").principalId) "Review" }
+$script:checks["EID-210"] = { Test-None (Get-PathHolder "^Application\.ReadWrite\.All$" "158c047a-c907-4556-b7ef-446551a6b5f7", "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3", "d29b2b05-8046-44ba-8758-1e26182fcf32", "4ba39ca4-527c-499a-b93d-d9b492c50246", "62e90394-69f5-4237-9190-012177145e10", "c4e39bd9-1100-46d3-8c65-fb160da0071f", "7be44c8a-adaf-4e2a-84d6-ab2649e08a13") "Review" }

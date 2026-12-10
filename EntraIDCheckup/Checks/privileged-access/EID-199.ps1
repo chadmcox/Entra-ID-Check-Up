@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/id-governance/access-reviews-overview
 .SYNOPSIS
 Review guest access regularly (EID-199)
 .DESCRIPTION
-Guests rarely tell you when they're finished.
+Guests rarely tell you when they're finished. This needs a recurring access review of inactive guests.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: AccessReview.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,8 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-199.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-199" @args; return }
-$script:checks["EID-199"] = { Test-Pass ([string](ConvertTo-Json -InputObject @(Get-Data reviews) -Depth 12) -match "userType eq ('|\\u0027)Guest") "Looks for an access review scoped to guests." }
+$script:checks["EID-199"] = {
+    # A recurring, unfinished review of inactive guest users.
+    $found = @(Get-Data reviews | Where-Object { $_.settings.recurrence.pattern.type -and $_.status -ne "Completed" } | Where-Object { $text = ConvertTo-Json -InputObject @($_.scope, $_.instanceEnumerationScope) -Depth 10 -Compress; $text -match "inactiveDuration" -and $text -match "userType eq ('|\\u0027)Guest" })
+    Test-Pass ($found.Count -gt 0) "$($found.Count) recurring access reviews of inactive guests."
+}

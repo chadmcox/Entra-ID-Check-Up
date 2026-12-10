@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/security/zero-trust/security-operations-playboo
 .SYNOPSIS
 Review apps that individual users consented to (EID-041)
 .DESCRIPTION
-User consent is a common path for consent phishing.
+User consent is a common path for consent phishing. This lists apps that exactly one user consented to.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Application.Read.All, Directory.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-041.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-041" @args; return }
-$script:checks["EID-041"] = { Test-None (Get-SpName @((Get-Grant -ConsentType "Principal").clientId | Sort-Object -Unique)) "Review" }
+$script:checks["EID-041"] = { Test-None (Get-SpName @(Get-Grant -ConsentType "Principal" | Group-Object clientId | Where-Object { @($_.Group.principalId | Sort-Object -Unique).Count -eq 1 }).Name) "Review" }

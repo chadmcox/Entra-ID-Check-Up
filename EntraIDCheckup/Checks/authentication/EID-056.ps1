@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/external-id/one-time-passcode
 .SYNOPSIS
 Confirm the guest one-time passcode setting (EID-056)
 .DESCRIPTION
-This setting decides whether guests without another account can sign in with an emailed code. Neither value is wrong by itself.
+Guests without a Microsoft Entra or Microsoft account need the emailed code to redeem invitations. This fails when it is turned off.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.AuthenticationMethod; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-056.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-056" @args; return }
-$script:checks["EID-056"] = { New-Result "Review" "Email one-time passcode for external users: $((Get-Method 'email').allowExternalIdToUseEmailOtp)" }
+$script:checks["EID-056"] = { $v = (Get-Method "email").allowExternalIdToUseEmailOtp; Test-Pass ($v -ne "disabled") "allowExternalIdToUseEmailOtp=$v" }

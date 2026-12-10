@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/fundamentals/licensing
 .SYNOPSIS
 License admins for ID Protection and PIM (EID-184)
 .DESCRIPTION
-Risk detection and just-in-time access need licensing for the users covered.
+Risk detection and just-in-time access need licensing for the users covered. This lists critical-role users with no Entra ID P2 plan.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: GroupMember.Read.All, LicenseAssignment.Read.All, RoleEligibilitySchedule.Read.Directory, RoleManagement.Read.Directory, User.Read.All, User.ReadBasic.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,10 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-184.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-184" @args; return }
-$script:checks["EID-184"] = { New-Result "Review" "$(@(Get-RoleUser).Count) privileged users. P2 present: $(Test-License 'AAD_PREMIUM_P2'). Confirm each is licensed." }
+$script:checks["EID-184"] = {
+    # Per user: a license whose Entra ID P2 plan isn't disabled. Group-assigned licenses show in assignedLicenses too.
+    $p2 = @(Get-Data skus | Where-Object { $_.servicePlans.servicePlanName -contains "AAD_PREMIUM_P2" })
+    Test-None (Get-RoleUser | Where-Object {
+        -not ($_.assignedLicenses | Where-Object { $l = $_; $sku = $p2 | Where-Object { $_.skuId -eq $l.skuId }; $sku -and (($sku.servicePlans | Where-Object { $_.servicePlanName -eq "AAD_PREMIUM_P2" }).servicePlanId -notin $l.disabledPlans) })
+    })
+}

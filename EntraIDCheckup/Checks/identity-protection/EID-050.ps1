@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/id-protection/howto-identity-protection-i
 .SYNOPSIS
 Work through open risk detections (EID-050)
 .DESCRIPTION
-Untriaged detections may be active compromises.
+Untriaged detections may be active compromises. This lists open detections not covered by EID-051 to EID-055 or EID-052, such as anonymous IP addresses.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: IdentityRiskEvent.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-050.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-050" @args; return }
-$script:checks["EID-050"] = { Test-None (Get-Data detections | Where-Object { $_.riskEventType -ne "leakedCredentials" }) }
+$script:checks["EID-050"] = { Test-None (Get-Data detections | Where-Object { $_.riskEventType -notin "leakedCredentials", "unlikelyTravel", "mcasImpossibleTravel", "malwareInfectedIPAddress", "suspiciousIPAddress", "unfamiliarFeatures" }) }

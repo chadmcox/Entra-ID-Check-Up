@@ -26,10 +26,10 @@ url: https://learn.microsoft.com/entra/id-governance/privileged-identity-managem
 .SYNOPSIS
 Require MFA to activate admin roles (EID-065)
 .DESCRIPTION
-Activation is the moment to prove it's really the admin.
+Activation is the moment to prove it's really the admin. This checks every role whose name ends in Administrator.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: RoleManagementPolicy.Read.Directory Policy.Read.All; plus Organization.Read.All to identify the tenant
+Graph scopes: RoleManagementPolicy.Read.Directory RoleManagement.Read.Directory Policy.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
@@ -39,8 +39,10 @@ if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRo
 $script:checks["EID-065"] = {
     # Per role: MFA on activation, or an authentication context that an enabled Conditional Access policy enforces with MFA.
     # PIM falls back to MFA only when no Conditional Access policy targets the context; a disabled or report-only policy turns the fallback off.
-    $noMfa = @(Get-PimRule "Enablement_EndUser_Assignment" | Where-Object { $_.rule.enabledRules -notcontains "MultiFactorAuthentication" })
-    $context = @(Get-PimRule "AuthenticationContext_EndUser_Assignment" | Where-Object { $_.rule.isEnabled -and $_.rule.claimValue })
+    $name = Get-RoleName
+    $roleId = @(@($script:criticalRoles.Keys) + @($name.Keys | Where-Object { $name[$_] -match "Administrator$" }) | Sort-Object -Unique)
+    $noMfa = @(Get-PimRule "Enablement_EndUser_Assignment" $roleId | Where-Object { $_.rule.enabledRules -notcontains "MultiFactorAuthentication" })
+    $context = @(Get-PimRule "AuthenticationContext_EndUser_Assignment" $roleId | Where-Object { $_.rule.isEnabled -and $_.rule.claimValue })
     $gap = @($noMfa | Where-Object {
         $role = $_.roleDefinitionId
         $claim = ($context | Where-Object { $_.roleDefinitionId -eq $role }).rule.claimValue

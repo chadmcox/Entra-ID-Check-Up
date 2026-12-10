@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/exchange/permissions-exo/application-rbac
 .SYNOPSIS
 Limit apps with access to every mailbox (EID-141)
 .DESCRIPTION
-Application mail permissions reach all mailboxes without a signed-in user.
+Application mail permissions reach all mailboxes without a signed-in user. This checks Microsoft Graph and Office 365 Exchange Online.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Application.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-141.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-141" @args; return }
-$script:checks["EID-141"] = { Test-None (Get-SpName (Get-GraphAppRole "^(Mail\.|MailboxSettings\.)").principalId) "Review" }
+$script:checks["EID-141"] = { Test-None (Get-SpName @(@(Get-GraphAppRole "^(Mail\.|MailboxSettings\.)") + @(Get-GraphAppRole "^(full_access_as_app|Mail\.|MailboxSettings\.|EWS\.)" "00000002-0000-0ff1-ce00-000000000000")).principalId) "Review" }

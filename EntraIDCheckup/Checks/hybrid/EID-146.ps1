@@ -26,14 +26,17 @@ url: https://learn.microsoft.com/entra/architecture/security-operations-infrastr
 .SYNOPSIS
 Check where sync accounts sign in from (EID-146)
 .DESCRIPTION
-Unknown source addresses point to a stolen credential.
+Unknown source addresses point to a stolen credential. This lists sync accounts that signed in from more than one address over 7 days.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: GroupMember.Read.All, Organization.Read.All, RoleEligibilitySchedule.Read.Directory, RoleManagement.Read.Directory, User.Read.All, User.ReadBasic.All; plus Organization.Read.All to identify the tenant
+Graph scopes: GroupMember.Read.All Organization.Read.All RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory User.Read.All User.ReadBasic.All AuditLog.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-146.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-146" @args; return }
-$script:checks["EID-146"] = { if (-not (Test-Hybrid)) { return Skip-Cloud }; New-Result "Review" "Review sign-ins for: $(Format-Item @(Get-SyncUser))" }
+$script:checks["EID-146"] = {
+    if (-not (Test-Hybrid)) { return Skip-Cloud }
+    Test-None (Get-SyncUser | ForEach-Object { $u = $_; $ip = @(Get-SignIn "userId eq '$($u.id)' and (signInEventTypes/any(t: t eq 'interactiveUser' or t eq 'nonInteractiveUser'))" 7 | ForEach-Object { $_.ipAddress } | Sort-Object -Unique); if ($ip.Count -gt 1) { "$($u.userPrincipalName): $($ip -join ', ')" } }) "Review"
+}

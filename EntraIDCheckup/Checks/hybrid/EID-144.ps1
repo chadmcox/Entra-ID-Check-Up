@@ -26,14 +26,19 @@ url: https://learn.microsoft.com/entra/identity/hybrid/connect/reference-connect
 .SYNOPSIS
 Check what sync accounts are accessing (EID-144)
 .DESCRIPTION
-Directory sync accounts should only talk to sync services. Review their sign-ins.
+Directory sync accounts should only talk to sync services. This lists the other apps they signed in to over 7 days.
 .NOTES
 Module: Microsoft.Graph.Authentication
-Graph scopes: GroupMember.Read.All, Organization.Read.All, RoleEligibilitySchedule.Read.Directory, RoleManagement.Read.Directory, User.Read.All, User.ReadBasic.All; plus Organization.Read.All to identify the tenant
+Graph scopes: GroupMember.Read.All Organization.Read.All RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory User.Read.All User.ReadBasic.All AuditLog.Read.All; plus Organization.Read.All to identify the tenant
 Entra role: Global Reader (not verified for every call)
 Run this file directly to run only this check. The module dot-sources it instead.
 .EXAMPLE
 .\EID-144.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-144" @args; return }
-$script:checks["EID-144"] = { if (-not (Test-Hybrid)) { return Skip-Cloud }; New-Result "Review" "Review sign-ins for: $(Format-Item @(Get-SyncUser))" }
+$script:checks["EID-144"] = {
+    if (-not (Test-Hybrid)) { return Skip-Cloud }
+    # Microsoft Entra Connect sync app IDs, from the original assessment.
+    $syncApp = "cb1056e2-e479-49de-ae31-7812af012ed8", "6bf85cfa-ac8a-4be5-b5de-425a0d0dc016"
+    Test-None (Get-SyncUser | ForEach-Object { $u = $_; Get-SignIn "userId eq '$($u.id)' and (signInEventTypes/any(t: t eq 'interactiveUser' or t eq 'nonInteractiveUser'))" 7 | Where-Object { $_.appId -notin $syncApp } | ForEach-Object { "$($u.userPrincipalName) to $($_.appDisplayName)" } } | Sort-Object -Unique)
+}

@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/monitoring-health/concept-identi
 .SYNOPSIS
 Track your Identity Secure Score (EID-192)
 .DESCRIPTION
-The score is a running list of improvements. This is information only.
+The score is a running list of improvements. This lists identity actions that are below full score.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: SecurityEvents.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,9 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-192.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-192" @args; return }
-$script:checks["EID-192"] = { New-Result "Review" "Secure Score: $((Invoke-GraphPage 'security/secureScores?$top=1').value | ForEach-Object { "$($_.currentScore) of $($_.maxScore)" })" }
+$script:checks["EID-192"] = {
+    $score = (Invoke-GraphPage 'security/secureScores?$top=1').value | Select-Object -First 1
+    $max = @{}; Get-GraphItem "security/secureScoreControlProfiles" | ForEach-Object { $max[$_.id] = $_.maxScore }
+    $open = @($score.controlScores | Where-Object { $_.controlCategory -eq "Identity" -and $max[$_.controlName] -and [double]$_.score -lt [double]$max[$_.controlName] } | ForEach-Object { "$($_.controlName) $($_.score)/$($max[$_.controlName])" })
+    New-Result "Review" "Secure Score $($score.currentScore) of $($score.maxScore). Identity actions below full score $(Format-Item $open)"
+}
