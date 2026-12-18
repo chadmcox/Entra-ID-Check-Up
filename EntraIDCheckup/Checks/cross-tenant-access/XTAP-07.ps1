@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/multi-tenant-organizations/cross
 .SYNOPSIS
 Keep automatic redemption off by default (XTAP-07)
 .DESCRIPTION
-It removes the consent prompt for every organization.
+It removes the consent prompt for every organization that also allows it on its own side.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant

@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/hybrid/connect/how-to-connect-sy
 .SYNOPSIS
 Set the accidental delete threshold deliberately (EID-125)
 .DESCRIPTION
-The threshold stops a sync mistake from deleting many objects. This fails when the feature is off.
+The threshold stops a sync mistake from deleting many objects. This fails when the feature is off and passes when a count or percentage threshold is set. Confirm the threshold suits your directory size.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: OnPremDirectorySynchronization.Read.All Organization.Read.All; plus Organization.Read.All to identify the tenant
@@ -41,5 +41,5 @@ $script:checks["EID-125"] = {
     $a = (Get-Data onpremsync).configuration.accidentalDeletionPrevention
     if (-not $a.synchronizationPreventionType) { return New-Result "Review" "Accidental deletion settings not returned. Check on the sync server." }
     if ($a.synchronizationPreventionType -eq "disabled") { return New-Result "Fail" "Accidental deletion prevention is off." }
-    New-Result "Review" "$($a.synchronizationPreventionType), threshold $($a.alertThreshold). Confirm it suits your directory size."
+    Test-Pass ($a.synchronizationPreventionType -in "enabledForCount", "enabledForPercentage") "type=$($a.synchronizationPreventionType); threshold=$($a.alertThreshold). Confirm the threshold suits your directory size."
 }

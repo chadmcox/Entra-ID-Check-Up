@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/windows/release-health/supported-versions-windo
 .SYNOPSIS
 Retire unsupported operating systems (EID-071)
 .DESCRIPTION
-Unsupported systems get no security updates. The report lists versions in use for you to judge.
+Unsupported systems get no security updates. This lists enabled Windows devices seen in the last 180 days that run Windows 8.1 or older or Windows Server 2012 R2 or older or Windows 10 (support ended Oct 14 2025). Windows 10 builds 14393 and 17763 and 19044 are skipped because they can be Long-Term Servicing releases that are still supported. Windows 10 devices on paid Extended Security Updates still appear.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Device.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,12 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-071.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-071" @args; return }
-$script:checks["EID-071"] = { New-Result "Review" "Operating systems in use: $((Get-Data devices | Group-Object operatingSystem | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join '; ')" }
+$script:checks["EID-071"] = {
+    $unsupported = @(Get-Data devices | Where-Object {
+        $_.accountEnabled -and -not (Test-Old $_.approximateLastSignInDateTime 180) -and $_.operatingSystem -match '^Windows' -and (
+            $_.operatingSystem -match 'Windows Server (2003|2008|2012)' -or
+            ($_.operatingSystemVersion -match '^(\d+)\.(\d+)\.(\d+)' -and ([int]$Matches[1] -lt 10 -or ($_.operatingSystem -eq 'Windows' -and [int]$Matches[1] -eq 10 -and [int]$Matches[3] -lt 22000 -and $Matches[3] -notin '14393', '17763', '19044')))
+        )
+    })
+    Test-None $unsupported
+}

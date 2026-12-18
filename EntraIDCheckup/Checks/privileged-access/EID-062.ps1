@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/role-based-access-control/best-p
 .SYNOPSIS
 Limit how many people are eligible for each role (EID-062)
 .DESCRIPTION
-Eligibility is access waiting to be activated. This flags any role with more than 10 eligible principals.
+Eligibility is access waiting to be activated. This flags any role with more than 10 eligible principals. The 10 is a threshold chosen by this module and not a Microsoft limit.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: RoleEligibilitySchedule.Read.Directory RoleManagement.Read.Directory; plus Organization.Read.All to identify the tenant

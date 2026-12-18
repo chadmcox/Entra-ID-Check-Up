@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/multi-tenant-organizations/cross
 .SYNOPSIS
 Limit automatic redemption to your own tenants (XTAP-18)
 .DESCRIPTION
-For third parties it removes an important consent step.
+For third parties it removes an important consent step when both tenants allow it.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
