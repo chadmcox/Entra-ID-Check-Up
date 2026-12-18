@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/identity/conditional-access/plan-conditio
 .SYNOPSIS
 Keep the Conditional Access policy set manageable (EID-130)
 .DESCRIPTION
-Very large policy sets are hard to reason about. This flags more than 150 enabled policies.
+Very large policy sets are hard to reason about and Microsoft Entra allows at most 240 policies per tenant in any state. This fails above 150 enabled policies or at 200 or more in total.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: Policy.Read.All; plus Organization.Read.All to identify the tenant
@@ -36,4 +36,4 @@ Run this file directly to run only this check. The module dot-sources it instead
 .\EID-130.ps1 -Environment Global
 #>
 if ($MyInvocation.InvocationName -ne ".") { Import-Module (Join-Path $PSScriptRoot "../../EntraIDCheckup.psd1"); Invoke-EntraIDCheckup -CheckId "EID-130" @args; return }
-$script:checks["EID-130"] = { Test-Pass (@(Get-Policy).Count -le 150) "$(@(Get-Policy).Count) enabled policies." }
+$script:checks["EID-130"] = { $total = @(Get-Data ca).Count; $enabled = @(Get-Policy).Count; Test-Pass ($enabled -le 150 -and $total -lt 200) "$enabled enabled policies, $total in total (any state). The tenant limit is 240 policies in any state." }

@@ -26,7 +26,7 @@ url: https://learn.microsoft.com/entra/id-governance/privileged-identity-managem
 .SYNOPSIS
 Keep role activations short (EID-068)
 .DESCRIPTION
-Long activations behave like standing access. This flags critical roles that allow more than 2 hours and other admin roles that allow more than 6 hours.
+Long activations behave like standing access. This flags critical roles that allow more than 2 hours and other admin roles that allow more than 6 hours. PIM allows 1 to 24 hours and the two limits are recommendations of this module.
 .NOTES
 Module: Microsoft.Graph.Authentication
 Graph scopes: RoleManagementPolicy.Read.Directory RoleManagement.Read.Directory; plus Organization.Read.All to identify the tenant

@@ -172,6 +172,14 @@ $results = @(
     Test-Scenario EID-205 "Role-assignable exclusion group" Review (& $exGroup $true) "CA exclusions"
     Test-Scenario EID-205 "Ordinary exclusion group" Pass (& $exGroup $false)
 
+    # EID-071: an active Windows 10 device is unsupported since Oct 14 2025; Windows 11 and Server 2022 are fine.
+    $recent = (Get-Date).AddDays(-3).ToString("o")
+    Test-Scenario EID-071 "Active Windows 10" Fail @{ 'devices\?' = ConvertTo-Page @(@{ id = "d1"; displayName = "PC1"; accountEnabled = $true; approximateLastSignInDateTime = $recent; operatingSystem = "Windows"; operatingSystemVersion = "10.0.19045.5000" }) } "PC1"
+    Test-Scenario EID-071 "Windows 11 and Server 2022" Pass @{ 'devices\?' = ConvertTo-Page @(@{ id = "d2"; displayName = "PC2"; accountEnabled = $true; approximateLastSignInDateTime = $recent; operatingSystem = "Windows"; operatingSystemVersion = "10.0.26100.1" }, @{ id = "d3"; displayName = "SRV1"; accountEnabled = $true; approximateLastSignInDateTime = $recent; operatingSystem = "Windows Server"; operatingSystemVersion = "10.0.20348.1" }) }
+    # EID-130: more than 150 enabled policies fails; a few passes.
+    Test-Scenario EID-130 "160 enabled policies" Fail @{ 'conditionalAccess/policies' = ConvertTo-Page @(1..160 | ForEach-Object { @{ id = "p$_"; displayName = "p$_"; state = "enabled" } }) } "160 enabled"
+    Test-Scenario EID-130 "10 enabled policies" Pass @{ 'conditionalAccess/policies' = ConvertTo-Page @(1..10 | ForEach-Object { @{ id = "p$_"; displayName = "p$_"; state = "enabled" } }) }
+
     # Issue 8 #3: a role excluded from an All users policy is not covered.
     $strong = @{ authenticationStrength = @{ id = "00000000-0000-0000-0000-000000000004" } }
     function New-AdminCa { param($ExcludeRoles = @()) ConvertTo-Page @(@{ id = "ca-adm"; displayName = "Admins phishing-resistant"; state = "enabled"; conditions = @{ users = @{ includeUsers = @("All"); excludeRoles = $ExcludeRoles }; applications = @{ includeApplications = @("All") } }; grantControls = $strong }) }
